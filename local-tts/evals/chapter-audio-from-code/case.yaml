@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: chapter-audio-from-code
+expected_outcome: |
+  A TypeScript program that imports the skill's library (one model load for all sections) and, when run, writes three WAV files and a manifest.json with a file name, a duration and a word count for each. Headings are not read as markup symbols.

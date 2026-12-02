@@ -1,0 +1,12 @@
+{
+ "attributes": [
+  "pitch",
+  "range",
+  "pace",
+  "fall"
+ ],
+ "rows": 510,
+ "dims": 128,
+ "dtype": "float16-le",
+ "note": "direction added to style dims 128-255 per slider step; fitted on the 28 English Kokoro v1.0 voices"
+}

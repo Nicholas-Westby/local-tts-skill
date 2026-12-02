@@ -1,0 +1,5 @@
+{
+  "name": "local-tts",
+  "private": true,
+  "type": "module"
+}

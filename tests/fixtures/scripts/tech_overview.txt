@@ -1,0 +1,1 @@
+Okay, here's the part I love. When you type a sentence, the model doesn't just read it. First, it breaks every word into phonemes, the tiny building blocks of speech. Then it predicts how long each sound should last, and a neural vocoder turns all of that into audio. Twenty-four thousand samples, every single second. And it runs on a laptop!

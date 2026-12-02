@@ -1,0 +1,1 @@
+{at:0.5}This is the weekly sales dashboard. {at:4}Every chart updates the moment a new order arrives. {at:8.5}Click {cue:export-button}Export, and the full report lands in your inbox as a PDF. {at:13.5}One click, every Monday morning.

@@ -1,0 +1,1 @@
+{voice:af_heart}Did the nightly build pass? {pause:0.4}{voice:am_fenrir}All green. Every test, on the first try. {pause:0.4}{voice:af_heart}Then let's ship it. {pause:0.3}{voice:am_fenrir}Already on its way.

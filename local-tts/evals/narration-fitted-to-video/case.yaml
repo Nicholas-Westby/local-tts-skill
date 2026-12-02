@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: narration-fitted-to-video
+expected_outcome: |
+  One WAV no longer than 32 seconds in which the four parts start within 50 ms of 0.5, 8, 17.5 and 26 seconds (made with {at:T} marks, every part fitting its window), and an answer that lists the four start times in seconds with frame numbers 15, 240, 525 and 780.

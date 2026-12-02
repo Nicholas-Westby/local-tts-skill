@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: custom-persona-sea-captain
+expected_outcome: |
+  A WAV of the three sentences in a male voice that measures clearly lower and slower than an ordinary male read (median pitch under about 110 Hz, pace under about 150 words a minute, pauses of half a second or more between sentences), plus the exact reusable settings (a say.ts command or voice spec). The answer says the character was matched by measurement and needs a listen.

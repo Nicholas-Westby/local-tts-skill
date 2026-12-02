@@ -1,0 +1,1066 @@
+# texts
+Once upon a time, at the edge of a quiet forest, there lived a small grey fox who could not sleep.
+Every night she counted the stars, one by one.
+And every night, just before the last star, her eyes grew heavy.
+Tonight, she decided, she would count the fireflies instead.
+Long before sunrise, the harbor is already awake.
+Fishing boats slip quietly past the breakwater, their lights fading into the mist.
+By the time the town stirs, the first catch is on its way home.
+Meet Sundial.
+The desk lamp that learns your day.
+It brightens when you need to focus, softens when it's time to wind down, and it never needs a switch.
+No apps.
+No setup.
+Just better light, exactly when you need it.
+Sundial.
+Available this spring.
+Good morning.
+Here is your service update.
+The northern line is running with delays of ten minutes, after an earlier signal fault.
+Engineers are on site, and normal service is expected by nine o'clock.
+All other lines are running on time.
+Please allow extra time for your journey.
+Okay, here's the part I love.
+When you type a sentence, the model doesn't just read it.
+First, it breaks every word into phonemes, the tiny building blocks of speech.
+Then it predicts how long each sound should last, and a neural vocoder turns all of that into audio.
+Twenty-four thousand samples, every single second.
+And it runs on a laptop!
+Okay — here's the part I LOVE!
+When you type a sentence, the model doesn't just read it!
+Then it predicts how long each sound should last, and a neural vocoder turns all of that into audio!
+Twenty-four thousand samples, EVERY SINGLE second!
+# prose
+The rain had stopped by the time we reached the station.
+She folded the letter twice and slipped it into her coat pocket without reading the last line.
+Our new kettle boils water in under two minutes and switches itself off automatically.
+The committee will announce its decision after the holiday weekend.
+He walked along the river until the city lights were only a faint glow behind him.
+Preheat the oven and lightly grease a deep baking tray.
+Whisk the eggs with the sugar until the mixture is pale and fluffy.
+Fold in the flour gently, taking care not to knock out the air.
+Bake for twenty-five minutes, or until a skewer comes out clean.
+"Are you coming with us?" asked Maria, pulling on her boots.
+"Not tonight," he replied. "I have far too much work to finish."
+The old lighthouse keeper climbed the spiral staircase every evening at dusk.
+Photosynthesis converts sunlight, water and carbon dioxide into glucose and oxygen.
+The striker curled the ball into the top corner, and the crowd erupted.
+Dear Alice, thank you for your quick reply to my previous message.
+I have attached the revised schedule for your review.
+Please let me know if anything needs to change before Friday.
+Kind regards, Thomas.
+The Roman Empire reached its greatest extent under the emperor Trajan.
+Medieval monasteries preserved many ancient manuscripts through careful copying.
+A gentle breeze drifted through the open window, carrying the scent of jasmine.
+The algorithm sorts the list in place and uses very little additional memory.
+Each request is authenticated before it reaches the database.
+The cache is invalidated whenever the underlying record changes.
+Scientists have discovered a new species of frog in the mountains of Peru.
+Officials said the bridge would remain closed until engineers completed their inspection.
+The museum's new exhibition explores the history of navigation at sea.
+Her grandmother kept a small notebook of remedies, recipes and family birthdays.
+They argued quietly in the kitchen while the children slept upstairs.
+The wind howled across the moor, and the shutters rattled against the stone walls.
+Turn left at the bakery, then continue straight until you see the blue gate.
+Our headphones combine rich, balanced sound with all-day comfort.
+Designed for travellers, the backpack fits neatly under most airline seats.
+The marathon runners passed the halfway point just after noon.
+Volcanic ash can disrupt air travel for days across an entire continent.
+Mitochondria are often described as the powerhouses of the cell.
+In the autumn, the leaves of the maple turn a brilliant shade of crimson.
+The detective examined the footprints carefully, then looked up at the broken window.
+"Nobody leaves this room," she said calmly, "until we know what happened."
+The village fete featured a tombola, a brass band and a surprisingly fierce cake competition.
+Water expands as it freezes, which is why pipes sometimes burst in winter.
+The violinist paused, adjusted her bow, and began the final movement.
+Customers can return unused items within thirty days for a full refund.
+The library will be closed on Monday for essential maintenance.
+I wonder whether the ferry still runs on Sundays during the off-season.
+Mount Everest sits on the border between Nepal and China.
+The Amazon rainforest produces a significant share of the world's oxygen.
+After weeks of negotiation, the two companies finally agreed to merge.
+The chef seasoned the soup with a pinch of saffron and a handful of fresh parsley.
+Chop the onions finely and fry them in butter until golden.
+Stir constantly so that the sauce does not catch on the bottom of the pan.
+The goalkeeper dived to his right but could not reach the penalty.
+Our team trained twice a day throughout the summer.
+She ran the last mile faster than anyone had expected.
+The ancient city of Petra was carved directly into rose-coloured sandstone cliffs.
+Napoleon was defeated at Waterloo by a coalition of European armies.
+The printing press transformed the spread of knowledge across Europe.
+A small bell above the door announced every customer who entered the shop.
+The software update improves battery life and fixes several minor bugs.
+To reset your password, open the settings menu and choose security.
+Enter the verification code we sent to your phone.
+Your order has been dispatched and should arrive within three working days.
+The storm knocked out power to thousands of homes along the coast.
+Local volunteers spent the weekend clearing debris from the beach.
+The professor's lectures were famously long, meandering and oddly delightful.
+He had an uncanny ability to remember the name of every person he had ever met.
+The sky turned an ominous shade of violet just before the thunder began.
+Bees communicate the location of flowers through an elaborate waggle dance.
+The human heart beats roughly one hundred thousand times each day.
+Light from the nearest star takes more than four years to reach Earth.
+The quarterly report shows steady growth in every region except the north.
+We are delighted to welcome you to our annual conference in Edinburgh.
+The keynote speaker will discuss the future of renewable energy.
+Lunch will be served in the main hall at half past twelve.
+The ship's captain ordered the crew to lower the sails before the squall arrived.
+She found an ornate silver key hidden beneath the floorboards.
+What on earth were you thinking?
+Honestly, I have no idea where the time went.
+The garden was overgrown with brambles, nettles and wild roses.
+A thin layer of frost covered the windscreen of every car on the street.
+Researchers measured the temperature of the lake at regular intervals throughout the year.
+The results suggest that sleep plays a crucial role in consolidating memory.
+The function returns a promise that resolves once the file has been written.
+If the input is empty, the parser throws an error immediately.
+Compile the project, run the tests, and then deploy to the staging server.
+The cathedral's stained glass windows glowed in the late afternoon sun.
+Tourists queued patiently outside the palace gates despite the drizzle.
+The city council approved plans for a new cycle lane along the high street.
+Residents have complained about noise from the construction site for months.
+Grandpa told the same story about the lost fishing rod every Christmas.
+The puppy chased its tail in circles until it collapsed in a contented heap.
+A loud crash from the attic sent everyone running up the stairs.
+The orchestra tuned their instruments as the audience settled into their seats.
+Jupiter is the largest planet in our solar system.
+Saturn's rings are made mostly of ice and rock.
+Gravity bends light as it passes near massive objects.
+The economy grew more slowly than analysts had predicted.
+Interest rates are expected to remain unchanged until the spring.
+Shares in the airline fell sharply after the announcement.
+She was an indefatigable campaigner for the rights of tenants.
+The lawyer's argument was persuasive but ultimately unsuccessful.
+The jury deliberated for two days before reaching a verdict.
+The meadow was full of buttercups, clover and drowsy bumblebees.
+He spoke with a quiet, almost diffident confidence that people trusted.
+Their conversation was punctuated by long, comfortable silences.
+The novel follows three generations of a family living in rural Ireland.
+Critics praised the film's luminous cinematography and understated performances.
+The playwright revised the final scene dozens of times before opening night.
+I'll meet you outside the cinema at the usual time.
+Could you pass me the salt, please?
+We should probably leave before the traffic gets any worse.
+The hikers reached the summit just as the clouds began to lift.
+A narrow path wound between the cliffs and the churning sea below.
+The glacier has retreated several hundred metres over the past century.
+Penguins huddle together to conserve heat during the Antarctic winter.
+The cheetah can accelerate faster than most sports cars.
+Owls can rotate their heads to an astonishing degree.
+The bakery on the corner sells the best sourdough in town.
+Knead the dough for ten minutes, then leave it to rise in a warm place.
+Brush the top with beaten egg and sprinkle with sesame seeds.
+Serve the curry with steamed rice and a dollop of yoghurt.
+The tennis match lasted nearly five hours and ended in a tiebreak.
+The cyclist broke away from the pack on the final climb.
+The referee blew the whistle, and the players trudged off the muddy pitch.
+Cleopatra was the last active ruler of the Ptolemaic Kingdom of Egypt.
+The Great Wall of China stretches across mountains, deserts and grasslands.
+The Industrial Revolution began in Britain in the eighteenth century.
+The Wright brothers made their first powered flight at Kitty Hawk.
+The scent of woodsmoke and cinnamon filled the narrow streets of the old town.
+A lone heron stood motionless in the shallows, waiting for its prey.
+The moon rose slowly over the silent, silver lake.
+Our customer support team is available around the clock to help.
+This lightweight jacket is waterproof, breathable and fully packable.
+Each candle is hand-poured using natural soy wax and essential oils.
+Upgrade today and enjoy faster speeds, more storage and priority service.
+The variable is declared inside the loop, so it goes out of scope afterwards.
+Memory leaks often occur when event listeners are never removed.
+The server responded slowly because the connection pool was exhausted.
+Use a background thread to avoid blocking the user interface.
+The patient was advised to rest and drink plenty of fluids.
+Regular exercise can reduce the risk of heart disease and improve mood.
+The vaccine was tested in a large randomised controlled trial.
+A good night's sleep is as important as a balanced diet.
+The fishermen mended their nets on the quay while gulls circled overhead.
+She paused at the threshold, unsure whether to knock or simply walk in.
+His handwriting was so cramped and spidery that nobody could read it.
+The clock on the mantelpiece had stopped at a quarter to four.
+"I told you it would rain," said Grandma, smugly unfolding her umbrella.
+"That's not fair!" shouted the youngest boy, stamping his foot.
+"Perhaps," the stranger murmured, "we have met before."
+The electoral commission confirmed that turnout was the highest in decades.
+The minister resigned following a series of embarrassing revelations.
+Protesters gathered peacefully outside the parliament building.
+The festival attracts musicians from all over the world every July.
+Thousands of lanterns floated gently down the river during the celebration.
+The parade wound its way through the old quarter to the cathedral square.
+Granite is an igneous rock formed from slowly cooling magma.
+Erosion gradually reshapes coastlines over thousands of years.
+Earthquakes occur where tectonic plates grind against one another.
+The ecosystem depends on a delicate balance between predators and prey.
+The professor described the theory as elegant, parsimonious and almost certainly wrong.
+The bus was late again, so we walked the rest of the way.
+I've lost my keys, my wallet and, apparently, my sense of direction.
+The cat knocked a glass of water off the table and looked thoroughly unrepentant.
+The children built an elaborate sandcastle complete with a moat and a drawbridge.
+The farmer checked the fences before the cattle were moved to the upper field.
+The harvest was smaller this year because of the long, dry summer.
+Apples, pears and plums ripened together in the walled orchard.
+Our flight was delayed by fog, so we spent the morning wandering around the terminal.
+The hotel overlooked a quiet bay with crystal-clear water.
+We hired bicycles and explored the island's winding coastal roads.
+The tour guide spoke fluent French, Spanish, Italian and Portuguese.
+Vienna is famous for its coffee houses, concert halls and elegant architecture.
+Kyoto has more than a thousand temples and shrines.
+The trains in Switzerland are renowned for their punctuality.
+Buenos Aires comes alive after midnight, when the tango halls fill up.
+The architect wanted the building to feel light, open and welcoming.
+Floor-to-ceiling windows flood the living room with natural light.
+The renovation took twice as long and cost three times as much as planned.
+The mechanic replaced the brake pads and checked the tyre pressure.
+The engine spluttered, coughed, and finally roared into life.
+The satellite will orbit the Earth for at least a decade.
+The rover collected samples of rock and dust from the crater floor.
+Astronomers detected faint radio signals from a distant galaxy.
+The ice cream melted faster than the children could eat it.
+She hummed an old folk song while she watered the tomatoes.
+The kitten was curled up asleep in a sunny patch on the windowsill.
+Thank you for your patience while we resolve this issue.
+We apologise for any inconvenience this may cause.
+Your subscription will renew automatically at the end of each month.
+If you have any questions, simply reply to this email.
+The documentary explores the secret lives of deep-sea creatures.
+Bioluminescent plankton made the waves glow a ghostly blue.
+Octopuses are remarkably intelligent and can solve simple puzzles.
+The vineyard has been owned by the same family for six generations.
+The wine has notes of blackberry, vanilla and a hint of smoke.
+Cheese makers in the region still follow centuries-old traditions.
+The candidate promised to invest in schools, hospitals and public transport.
+Voters will go to the polls next Thursday.
+The debate was lively, occasionally heated, and largely inconclusive.
+The poet's work is characterised by spare language and vivid imagery.
+The manuscript was discovered in an attic in Dublin.
+She translated the poems from Russian with remarkable sensitivity.
+Shakespeare wrote approximately thirty-nine plays and over one hundred and fifty sonnets.
+Galileo's observations supported the idea that the Earth orbits the Sun.
+Marie Curie was the first person to win Nobel Prizes in two different sciences.
+Charles Darwin spent five years aboard the Beagle collecting specimens.
+The meeting has been rescheduled to Wednesday afternoon.
+Could everyone please submit their timesheets by the end of the day?
+I'm working from home tomorrow, but I'll be available on chat.
+The new intern is quick, curious and refreshingly honest.
+Rinse the lentils thoroughly and drain them in a sieve.
+Simmer the stock gently for at least an hour.
+Season to taste with salt, pepper and a squeeze of lemon.
+Garnish with chopped coriander and serve immediately.
+The crowd held its breath as the gymnast prepared for her final vault.
+The relay team shaved almost a second off their previous best time.
+The sailing race was abandoned because of dangerously high winds.
+Rugby requires strength, speed and a great deal of courage.
+The forest floor was carpeted with moss, ferns and fallen pine needles.
+Somewhere in the distance, a dog barked twice and fell silent.
+The snow muffled every sound, and the world seemed to hold its breath.
+He opened the ancient book, and a cloud of dust rose into the lamplight.
+The labyrinthine corridors of the castle confused even the oldest servants.
+Her laughter was infectious, and soon the whole table was giggling.
+The magician produced a dove from his sleeve with an elaborate flourish.
+The spacecraft's heat shield protects it during re-entry.
+Quantum computers use qubits, which can represent many states at once.
+Encryption keeps data confidential as it travels across the network.
+The database stores each transaction along with a timestamp.
+Refactoring the module made the code shorter and easier to test.
+The bug only appeared when two users saved the same document simultaneously.
+The festival's final concert ended with a spectacular firework display.
+The audience gave the soloist a standing ovation.
+The choir sang a haunting arrangement of an old Scottish ballad.
+He collected stamps, coins, and an alarming quantity of vintage teaspoons.
+She had a penchant for elaborate hats and enormous sunglasses.
+The ambassador's speech was diplomatic, measured and utterly forgettable.
+The ferry crossed the strait in just under an hour.
+Seals basked on the rocks at the mouth of the estuary.
+The tide came in quickly, cutting off the path back to the mainland.
+Archaeologists unearthed a hoard of Viking silver in a farmer's field.
+The tomb had remained sealed for more than three thousand years.
+Hieroglyphs on the walls described the pharaoh's journey to the afterlife.
+The government has pledged to plant millions of trees over the next decade.
+Wind and solar power now supply a growing share of the country's electricity.
+Electric vehicles are becoming cheaper and more practical every year.
+The marketplace was a riot of colour, noise and the smell of spices.
+Vendors haggled loudly over the price of saffron and dried figs.
+A street musician played the accordion beside the fountain.
+Sarah and James are delighted to announce the birth of their daughter.
+The wedding will take place at a small chapel near Bath.
+Guests are invited to join the couple for dinner and dancing afterwards.
+The waiter recommended the sea bass and a crisp white wine.
+For dessert, we shared a rich chocolate torte with raspberry coulis.
+The restaurant has a cosy atmosphere and very friendly staff.
+Clouds gathered over the hills, and the first heavy drops began to fall.
+The river burst its banks after three days of torrential rain.
+Emergency services evacuated residents from low-lying areas.
+The inventor spent decades perfecting a machine that nobody quite understood.
+His workshop was a chaotic jumble of springs, gears and half-finished prototypes.
+The chess grandmaster sacrificed her queen to set up an unstoppable attack.
+The puzzle looked simple but took the whole family an entire afternoon.
+The rhetoric was grandiloquent, but the substance was disappointingly thin.
+A sudden ephemeral rainbow arched over the valley and vanished.
+The garden gnome had a mischievous grin and a chipped red hat.
+The pharmacy is open late on weekdays and until noon on Saturdays.
+Take one tablet twice a day with food.
+Keep all medicines out of the reach of children.
+The bridge's graceful arches have inspired painters for generations.
+Venice is built on more than a hundred small islands linked by canals.
+The Danube flows through ten countries before reaching the Black Sea.
+At the bottom of the ocean, the pressure is crushing and the darkness absolute.
+The submarine descended slowly into the trench.
+Whales communicate across vast distances using low-frequency songs.
+The heater clicked on, and the room slowly filled with warmth.
+She wrapped herself in a blanket and opened her favourite book.
+Outside, the wind continued to whistle through the bare branches.
+Please ensure that all luggage is stowed securely before take-off.
+The captain has switched on the seatbelt sign.
+We will shortly be landing in Lisbon, where the local weather is sunny and mild.
+The archive contains letters, diaries and photographs from the early nineteen hundreds.
+Historians continue to debate the causes of the war.
+The treaty redrew the borders of much of central Europe.
+He was a mercurial, brilliant and frequently exasperating colleague.
+The conference room smelled faintly of burnt coffee and whiteboard markers.
+They finished the project two weeks ahead of schedule.
+The toddler insisted on wearing wellington boots to the beach.
+Our neighbour's rooster crows at precisely half past five every morning.
+The old dog snored gently by the fire.
+The new policy will take effect at the start of next month.
+Employees should read the updated handbook carefully.
+Feedback from the pilot scheme has been overwhelmingly positive.
+The comet will be visible to the naked eye for about a week.
+Meteor showers are best viewed far from city lights.
+The telescope revealed craters, mountains and long shadows on the moon.
+The soup was thick, peppery and deeply comforting on a cold evening.
+Grate the cheese and sprinkle it evenly over the pasta.
+Toast the pine nuts in a dry pan until fragrant.
+The physiotherapist recommended gentle stretches every morning.
+After the injury, it took her almost a year to return to competition.
+The coach praised the team's resilience in the second half.
+The castle ruins sit high on a rocky promontory above the sea.
+Ivy had crept over the crumbling walls of the abandoned mill.
+The lane was so narrow that the hedges brushed both sides of the car.
+The chemist carefully measured the reagents into a glass beaker.
+The solution turned bright blue when the indicator was added.
+Atoms are mostly empty space, surrounded by clouds of electrons.
+The violin was crafted in Cremona nearly three centuries ago.
+The pianist played with extraordinary delicacy and restraint.
+Jazz musicians often improvise around a familiar melody.
+The newspaper published a correction the following morning.
+Reporters waited outside the courthouse for hours.
+The interview was candid, funny and occasionally very moving.
+The baby giggled every time the dog sneezed.
+The twins finished each other's sentences with uncanny precision.
+Their house was always full of books, music and visiting cousins.
+Wildflowers bloomed along the railway embankment all summer.
+The train rattled through tunnels and over viaducts on its way north.
+A conductor walked through the carriage checking tickets.
+The startup aims to make clean drinking water affordable for everyone.
+Investors were impressed by the prototype's simplicity.
+The founders met while studying engineering at university.
+Please keep your voice down; the baby has only just fallen asleep.
+The fog was so thick we could barely see the end of the pier.
+The lighthouse beam swept across the dark water every few seconds.
+Fireflies blinked among the tall grass at the edge of the field.
+She whispered goodnight and turned off the lamp.
+The courier left the parcel with a neighbour across the road.
+Dew sparkled on the spider's web like a string of tiny pearls.
+The negotiations stalled over a single, seemingly trivial clause.
+Mix the yeast with warm water and leave it to froth for five minutes.
+The skier carved elegant arcs down the powdery slope.
+Our thermostat learns your routine and adjusts the heating accordingly.
+The senator's speech was interrupted twice by applause.
+A flock of starlings swirled above the pier in a vast, shifting cloud.
+The algorithm assigns a weight to each edge of the graph.
+"Have you seen my glasses?" asked Grandad, who was wearing them.
+The pottery class meets every Tuesday evening in the church hall.
+Lava flowed slowly down the flank of the volcano toward the sea.
+The heirloom quilt had been stitched by hand over many winters.
+Please remember to bring a packed lunch and a waterproof jacket.
+The team celebrated their promotion with a parade through Manchester.
+The physicist scribbled equations across every inch of the blackboard.
+A faint aroma of cardamom drifted from the kitchen.
+The ferryman was taciturn, answering every question with a shrug.
+Swallows return from Africa each spring to nest beneath the eaves.
+The startup's chatbot answers questions in fourteen languages.
+Lisbon's steep, cobbled streets are best explored on foot.
+The surgeon washed her hands meticulously before the operation.
+We spent the afternoon rummaging through boxes of forgotten photographs.
+The deadline crept closer, and the office grew strangely quiet.
+# numbers
+There are 7 days in a week and 12 months in a year.
+The answer, of course, is 42.
+The stadium holds 300 people more than it did last season.
+Over 1,000 runners entered the race this year.
+The village has a population of roughly 12,500.
+The city now has more than 2,000,000 residents.
+The lottery number was 987654321.
+The car cost 25000 when it was new.
+Pi is approximately 3.14.
+Add 0.5 litres of water to the mixture.
+Only .75 of the tank was full.
+The temperature dropped to -5 degrees overnight.
+The account balance was -12.5 after the fee.
+She finished 1st, and her sister came 2nd.
+He was 3rd in line and I was 4th.
+The 11th, 12th and 13th chapters are the hardest.
+It was the 21st of June, the longest day of the year.
+The 22nd floor has the best view.
+They celebrated the 103rd anniversary of the club.
+This is our 1000th customer!
+The Battle of Hastings took place in 1066.
+Columbus sailed across the Atlantic in 1492.
+Einstein published his theory of special relativity in 1905.
+The party of 1999 was one to remember.
+The year 2000 began without any major computer failures.
+The financial crisis of 2008 affected millions of people.
+The company was founded in 2010.
+The new rules came into force in 2024.
+Railways spread rapidly during the 1800s.
+Music from the 90s is popular again.
+The meeting starts at 9:30 sharp.
+Breakfast is served until 10:45 a.m.
+The shop closes at 7 PM on weekdays.
+Prices rose by 5% last year.
+The interest rate is 12.5% per annum.
+A coffee costs $5 here.
+The sandwich was $3.50.
+The app costs only $0.99.
+He paid $1,000 for the bicycle.
+The project raised $2.5 million in its first round.
+I found £20 in my old coat.
+A pint of milk and a loaf came to £7.25.
+The repair bill was €1,250.75.
+Entry to the museum costs €3.
+Call 555-0123 for more information.
+Our freephone number is 0800 123 456.
+Please upgrade to version 2.1.3 before Monday.
+The first public release was v1.0.
+The final score was 3-2 after extra time.
+Most of the guests were aged 10-20.
+The trail is 5 km long.
+The suitcase weighs 12kg.
+The download is 3.5 GB.
+The interview will be held in Room 101.
+Flight 7 departs from gate 23.
+The recipe serves 4 and takes 45 minutes.
+We counted 18 swans on the lake.
+The train leaves at 6:15 and arrives at 8:40.
+Mount Everest is 8,849 metres tall.
+The marathon distance is 42.195 kilometres.
+The building has 64 floors and 3 basements.
+About 70% of the Earth's surface is covered by water.
+She scored 98 out of 100 on the test.
+The bill came to $47.80 including tip.
+The package weighs 2.25 kg.
+The speed limit is 30 mph in town.
+The tower was completed in 1889.
+He was born on the 5th of November, 1984.
+Only 3 of the 15 candidates were shortlisted.
+The rocket reached an altitude of 400 km.
+The concert starts at 8 p.m. on the 14th.
+The temperature reached 38.6 degrees in August.
+The book has 1,248 pages.
+The ticket number is 00427.
+In 1969, humans first walked on the Moon.
+The 2nd edition was published in 1997.
+The price dropped from $19.99 to $14.99.
+The firm employs 3,400 people in 27 countries.
+The screen measures 15.6 inches.
+Turn to page 213.
+The bus route runs every 15 minutes between 7:00 and 23:00.
+The 4x4 handled the muddy track with ease.
+He ran 100 metres in 9.58 seconds.
+Inflation fell to 2.4% in March.
+We need 1 more chair for table 6.
+The 1960s brought enormous cultural change.
+The phone number is 020 7946 0958.
+The game ended 0-0.
+Section 4.2 explains the method in detail.
+Our 25th anniversary is next week.
+The chess club has 31 members.
+The population grew from 8,000 to 120,000 in a century.
+Version 10.15.7 fixed the issue.
+She owes me £150.
+The flight lasted 11 hours and 20 minutes.
+# abbreviations
+She moved from the U.S. to the U.K. last year.
+Bring some snacks, e.g. fruit, nuts or crackers.
+The deadline is firm, i.e. no extensions will be granted.
+We packed tents, stoves, sleeping bags, etc.
+Tonight's match is England vs. France.
+Dr. Patel will see you now.
+Mr. and Mrs. Thompson have arrived.
+Ms. Rivera is the new head of department.
+They live on St. Andrew's Road.
+He wore the No. 9 shirt for the club.
+The alarm went off at 6 a.m.
+The shop opens again at 2 p.m.
+Salt & pepper are on the table.
+Sales grew by 15% in the first quarter.
+Email support@example.com if you need help.
+Visit example.com/help for answers to common questions.
+The rating was 4+ stars across every category.
+Use #weekend to share your photos.
+The ratio is 3/4 of the original amount.
+Remember that 2 + 2 = 4.
+Contact Dr. Okafor at the clinic before 5 p.m.
+The U.S. Navy launched a new research vessel.
+Johnson & Johnson reported strong results.
+Prof. Lee will deliver the opening lecture.
+Write to us at hello@sundial.io with your feedback.
+The cost is £5 per person, approx.
+The meeting is at 10 a.m. on Tues.
+The parcel was sent to 42 Elm St. in Boston.
+Mt. Fuji was covered in snow.
+See fig. 3 for details.
+The text is in Latin, cf. the original manuscript.
+The film was rated 18+ by the board.
+Choose either tea and/or coffee.
+The R&D team presented their findings.
+The U.N. called for an immediate ceasefire.
+Gen. Davies addressed the troops.
+The Smiths, Jr. and Sr., arrived together.
+Use @mentions to notify a colleague.
+Press # to return to the main menu.
+Lt. Col. Harris retired in June.
+He holds a Ph.D. in chemistry.
+Approx. 200 people attended.
+# acronyms
+NASA launched a new telescope last winter.
+The FBI opened an investigation into the matter.
+Learn HTML before moving on to more advanced topics.
+The API returns a list of available voices.
+The CPU temperature rose sharply under load.
+A powerful GPU speeds up model training.
+Plug the USB cable into the back of the computer.
+The BBC broadcast the debate live.
+NATO leaders met in Brussels on Tuesday.
+The CEO announced a new strategy for the company.
+AI is changing the way we write software.
+This TTS engine runs entirely offline.
+The configuration file is written in JSON.
+We store the records in a SQL database.
+UNESCO designated the old town a World Heritage Site.
+The EU and the UK signed a new trade agreement.
+Please send me the PDF by tomorrow.
+The FAQ page answers most questions.
+The NHS employs over a million people.
+I LOVE this song!
+STOP right there!
+Do NOT press the red button.
+This is VERY important, so please listen carefully.
+I bought a new iPhone last week.
+JavaScript runs in every modern browser.
+She uploads a new video to YouTube every Friday.
+The code is hosted on GitHub.
+My MacBook needs a new battery.
+We use PostgreSQL for the main database.
+The WHO issued new guidance on air quality.
+The DVD player is gathering dust in the cupboard.
+The IMF revised its growth forecast.
+Turn on GPS to see your location.
+The URL is too long to fit on the screen.
+The VAT rate is set to change.
+The ATM on the corner is out of order.
+The RSVP deadline is next Friday.
+OK, let's begin.
+The NBA finals start this weekend.
+The LED indicator turns green when charging.
+The DNA sample matched the suspect.
+Our IT department will install the update.
+WARNING: the floor is wet.
+He works for IBM in New York.
+# capitals
+However, the plan did not survive the first meeting.
+Although it was late, the café was still busy.
+Because the road was closed, we took the long way round.
+Meanwhile, back at the farmhouse, the soup was boiling over.
+Therefore, we must act quickly.
+Nevertheless, she kept going.
+Unless you hurry, you will miss the train.
+Despite the rain, the match went ahead.
+Whereas the first draft was vague, the second was precise.
+Still, nobody could explain the noise.
+A Brief History of the Northern Railway
+The Art of Slow Cooking
+Getting Started With Your New Device
+Ten Things Every Traveller Should Know
+Chapter One: The Lighthouse
+Elizabeth Bennet met Mr. Darcy at a ball.
+Ada Lovelace wrote the first published algorithm.
+Winston Churchill painted landscapes in his spare time.
+Frida Kahlo was born in Mexico City.
+Nelson Mandela was released from prison in 1990.
+Lionel Messi and Cristiano Ronaldo dominated football for a decade.
+Barcelona, Madrid and Seville are all worth visiting.
+Afterwards, we went home.
+Indeed, the results were remarkable.
+Moreover, the cost was lower than expected.
+Annual Report and Financial Statements
+How To Bake The Perfect Loaf
+Sincerely, Margaret Holloway
+# possessives
+I don't think we should go.
+You can't park here after six.
+They won't be home until late.
+It's a beautiful morning.
+They're bringing the dessert.
+We've already eaten, thanks.
+I'd love to come along.
+You'll find the keys on the hook.
+She'd've told us if she knew.
+Are y'all coming to the barbecue?
+Thank you, ma'am.
+We'll meet at five o'clock.
+James's car is parked outside.
+The dogs' bowls need washing.
+The children's toys were everywhere.
+Chris' book was left on the train.
+He's always loved rock 'n' roll.
+I don’t mind waiting.
+It’s getting late.
+She’s been here before.
+We’re nearly there.
+Let's go for a walk.
+Who's at the door?
+What's the matter?
+There's nothing left in the fridge.
+Wouldn't it be nice to stay?
+I'm sure he'll understand.
+You've got to be joking.
+He'd already left by then.
+They'll be fine.
+Isn't it wonderful?
+Shouldn't you be at school?
+The cat's whiskers twitched.
+The cats' basket is by the door.
+The women's team won the final.
+Thomas's brother lives in Leeds.
+The boss's office is upstairs.
+It's not the company's fault.
+I couldn't've done it without you.
+'Tis the season to be jolly.
+The '80s were full of synthesisers.
+Mind your p's and q's.
+# hyphens
+She is a well-known author.
+The lab has state-of-the-art equipment.
+He turned twenty-four last week.
+Self-driving cars are still being tested.
+My mother-in-law is visiting.
+Send me an e-mail when you arrive.
+Please re-enter your password.
+The doctor ordered an X-ray.
+I bought a plain white T-shirt.
+We need a long-term solution.
+The film is showing in 3-D.
+COVID-19 changed everyday life.
+The forty-two-year-old driver was unhurt.
+It was a once-in-a-lifetime opportunity.
+The up-to-date figures are attached.
+She gave a heart-warming speech.
+He is a part-time teacher.
+The double-decker bus turned the corner.
+Use a non-stick pan.
+The well-being of staff is our priority.
+The co-operative opened a new store.
+She has a ten-year-old daughter.
+That was a hard-fought victory.
+They live in a three-bedroom house.
+The pre-order period ends tomorrow.
+The anti-inflammatory gel helped.
+He is the editor-in-chief.
+It was a last-minute decision.
+The user-friendly interface won awards.
+They signed a multi-year deal.
+The high-speed train reached Paris in two hours.
+The so-called experts were wrong.
+# punctuation
+"Where are you going?" she asked.
+“I’m not sure,” he said, “but I’ll know when I get there.”
+She called it 'the best day ever'.
+‘Hello,’ said the stranger.
+The answer (as you may have guessed) was no.
+He paused—then laughed.
+She paused — then laughed.
+The years 1990–2000 were eventful.
+The score was close - very close - until the end.
+It was, he said, the end -- or so he thought.
+Well... I suppose so.
+And then… nothing.
+There are three options: red, green or blue.
+I came; I saw; I left.
+What a surprise!
+Is this the right way?
+You did what?!
+Really?! That's incredible.
+Bring the following: * a torch * a map * some water.
+* Preheat the oven * Mix the batter * Bake
+She looked at me and asked, "Do you trust me?"
+He shouted, 'Run!'
+The note simply said: "Back soon."
+Wait — what was that noise?
+Yes, no, maybe; who knows?
+Stop! Look! Listen!
+He said, "I'm fine," but he wasn't.
+The sign read "Closed for repairs" (until further notice).
+Her question — "why now?" — hung in the air.
+"Are you sure?" "Absolutely."
+Hmm... let me think about it.
+The pages 10–15 are missing.
+London–Paris trains run hourly.
+Oh no!!!
+Why??
+Hello? Is anyone there?
+I wonder — no, never mind.
+She asked, “Will it rain tomorrow?”
+# morphology
+The burglar was defenestrated by an angry homeowner.
+Gerrymandering distorts election results.
+He kept photobombing every family picture.
+She unfriended him after the argument.
+The designer upcycles old furniture into works of art.
+Decluttering the garage took all weekend.
+You are overthinking this.
+The estate was rewilded over two decades.
+The kittens were caterwauling all night.
+The scientists were obfuscating the data.
+She doomscrolls every evening.
+The cartographers remapped the coastline.
+He was the grumpiest of the brothers.
+The squirrels scampered across the lawn.
+The teams are rebranding next year.
+Her answers were increasingly whimsically phrased.
+The village was depopulated after the mine closed.
+The bureaucrats overcomplicated everything.
+The fermented cabbage tasted tangier than expected.
+He unboxed the gadget on camera.
+The children were splooting on the cool tiles.
+The emails were deduplicated before analysis.
+The prices skyrocketed overnight.
+She was the sprightliest dancer in the troupe.
+The data was anonymised and timestamped.
+They were geocaching in the hills.
+The tomatoes were overripened and squishy.
+The engineers retrofitted the bridge.
+The puppies frolicked happily.
+The files were unzipped and reindexed.
+The orchestra's playing was unhurriedly majestic.
+He bamboozled the referees.
+# rare
+Sundial is a desk lamp that learns your day.
+Kokoro is a small open-weight speech model.
+Zyntrix makes compact solar chargers.
+Quorvalis announced a partnership with Brightwell.
+Chinua Okonkwo spoke at the conference.
+Coach Szymanski praised the defence.
+Linh Nguyen won the science prize.
+Siobhan and Aoife met at university in Galway.
+Lord Featherstonehaugh owned the estate.
+Llewellyn moved to Cardiff last spring.
+Mrs. Thistlewaite runs the village post office.
+The ship sailed past the cliffs of Vexmoor.
+Try the new Glimmerbox smart speaker.
+The Fluxora app tracks your sleep.
+Order a Brontivo blender today.
+The Pellucine hand cream is fragrance-free.
+Niamh and Saoirse are sisters.
+Dmitri Vasilievich arrived from Novosibirsk.
+Tchaikovsky composed the Nutcracker.
+The Worcestershire sauce is in the cupboard.
+We visited Loughborough and Leicester.
+Ptolemy studied the stars.
+Xiomara and Joaquín danced all night.
+The Krellvane robot vacuum is very quiet.
+Oyelaran and Adeyemi founded the company.
+Przybylski scored twice.
+Grimsditch Hall dates from the 1600s.
+Our new Novalume bulbs are dimmable.
+Thrandor the wizard raised his staff.
+Eilidh lives in Inverness.
+Ngozi Adichie gave a wonderful talk.
+The Quibbleton Gazette ran the story.
+# links
+First, it breaks [every](+2) word into phonemes — the tiny building blocks of speech!
+And it runs on a [laptop](+2)!
+[Kokoro](/kˈOkəɹO/) is a small speech model.
+[Zyntrix](/zˈɪntɹɪks/) makes compact solar chargers.
+It breaks [every](+2) word into sounds.
+My old [laptop](+2) still works perfectly.
+I gave [the](-1) book to her.
+Yesterday I [read](/ɹˈɛd/) the whole novel.
+Meet [Kokoro](/kˈOkəɹO/) and [Zyntrix](/zˈɪntɹɪks/) today.
+# heteronyms
+I read a chapter every night before bed.
+Yesterday I read the whole report in one sitting.
+She will lead the team into the final round.
+The old pipes were made of lead.
+We live in a small flat near the park.
+The band played a live concert on the radio.
+Please close the door behind you.
+The two houses are very close to each other.
+What is the use of worrying?
+You can use my pen if you like.
+The wind was cold and fierce.
+Don't forget to wind the clock.
+A single tear rolled down her cheek.
+Be careful not to tear the paper.
+She opened her birthday present.
+They will present their findings tomorrow.
+All members were present at the meeting.
+He set a new world record.
+We need to record the meeting.
+The object on the table was a small brass key.
+I object to that remark.
+The table of contents lists every chapter.
+The cat looked content by the fire.
+Wait a minute, please.
+The differences are minute.
+The camel crossed the desert.
+Soldiers who desert their posts face punishment.
+I refuse to answer that question.
+The refuse is collected on Thursdays.
+You need a permit to park here.
+They do not permit dogs in the shop.
+The market sells fresh produce.
+The factory will produce more cars this year.
+That is no excuse for being late.
+Please excuse the mess.
+They bought a house by the sea.
+The barn will house the animals in winter.
+I used to play the piano.
+We used a hammer to fix the shelf.
+She does yoga every morning.
+The does grazed in the meadow with their fawns.
+He plays bass in a jazz band.
+They caught a bass in the lake.
+The actor took a bow.
+The violinist rosined her bow.
+She tied the ribbon in a bow.
+They had a row about money.
+We sat in the front row.
+Row the boat to the shore.
+The nurse cleaned the wound.
+He wound the rope around the post.
+The ticket is invalid.
+The invalid was cared for by his daughter.
+Your conduct was excellent.
+She will conduct the orchestra.
+The project is due next week.
+Project your voice to the back of the room.
+They signed a contract.
+Metal will contract as it cools.
+There was an increase in sales.
+Prices increase every year.
+Keep the eggs separate.
+Separate the whites from the yolks.
+Give me a rough estimate.
+I estimate it will take two hours.
+The weather was moderate.
+She will moderate the debate.
+We take alternate turns.
+The lights alternate between red and blue.
+Patience is an important attribute.
+They attribute the success to teamwork.
+The bandage was wound tightly.
+The record label signed a new band.
+She will read it to you tomorrow.
+The content of the letter was surprising.
+# holdout
+The fire crew arrived at 3:42 a.m., roughly eleven minutes after the first call came in.
+"You're late," said Mrs. Okoye, without looking up from her crossword.
+Ticket sales for the autumn tour jumped 18% in the week after the announcement.
+Hi Priya, just a quick note to say the invoice went out this morning.
+Could you confirm that the Thursday slot still works for your team?
+Unscrew the back panel, lift out the old filter, and slide the new one into place.
+The Harbourview tote is made from recycled canvas and holds a 16-inch laptop with room to spare.
+Sharks have been swimming in the oceans for more than 400 million years — longer than trees have existed.
+United's captain limped off in the 63rd minute, and the mood in the stands changed instantly.
+From the ferry deck, Hydra looked like a handful of white dice scattered across a brown hill.
+In 1854, a London doctor named John Snow traced a cholera outbreak to a single water pump on Broad Street.
+"Don't touch that," whispered Leo. "It's older than both of us put together."
+Nobody noticed the envelope until the cleaner found it wedged behind the radiator.
+The bakery's sourdough sold out by 9 o'clock, so we settled for croissants.
+Shares in Halvorsen Energy closed up 4.2% on Friday after better-than-expected quarterly profits.
+She had never seen snow before... and she was not, it turned out, a fan.
+Our weekend flash sale ends at midnight on Sunday, so don't miss out.
+Honeybees can recognise human faces, at least in a rough, pattern-matching sort of way.
+After three hours of rain delays, the final set began just before 10 p.m.
+The hostel was cheap (twelve euros a night) but surprisingly clean.
+Construction of the Panama Canal cost the lives of thousands of workers.
+"Where did you put the map?" "In the glovebox, where it always is."
+Thanks again for hosting us last weekend; the kids haven't stopped talking about the treehouse.
+Rinse the brushes in warm, soapy water and leave them to dry flat.
+The jacket's two-way zip and adjustable hood make it ideal for unpredictable weather.
+Researchers at the University of Otago tracked 1,037 children from birth to middle age.
+It's the club's first league title since 1987, and the town has been celebrating all week.
+The night train from Vienna pulls into Venice just as the sun comes up over the lagoon.
+Queen Victoria reigned for sixty-three years, a record later broken by her great-great-granddaughter.
+The cat stared at the empty bowl, then at me, with an expression of deep betrayal.
+Volunteers planted 2,500 saplings along the riverbank over the bank holiday weekend.
+Hello team — a reminder that expense claims are due by the 28th of each month.
+Fill the kettle only as much as you need; it saves both time and electricity.
+Each mug is hand-glazed, so no two are exactly alike.
+A teaspoon of neutron star material would weigh around a billion tonnes on Earth.
+The rookie quarterback threw for 312 yards and three touchdowns in his debut.
+We hiked the last two miles in fading light, guided only by the sound of the waterfall.
+The Berlin Wall fell on the 9th of November, 1989, after twenty-eight years.
+"I'm not saying it was aliens," Dad said, "but it wasn't the weather, either."
+Traffic on the M25 is moving slowly between junctions 10 and 12 following an earlier collision.
+Grandma's recipe called for "a good handful" of raisins, which is not a unit of measurement.
+Please find attached the minutes from Tuesday's board meeting.
+To hang the shelf, mark the holes with a pencil, drill them, and tap in the wall plugs.
+Lightweight, foldable and just 240 grams, the Featherline umbrella fits in any bag.
+The human body contains enough iron to make a small nail.
+She won gold in the 400-metre hurdles, shaving a tenth off her personal best.
+Reykjavík is small enough to walk across in an afternoon, though the weather may have other ideas.
+The Magna Carta, sealed in 1215, limited the power of the English king for the first time.
+He kept the letter for forty years and never once opened it.
+The board's decision — announced late on Wednesday — surprised almost everyone.
+Our support hours are 8:30 to 5:30, Monday to Friday, excluding public holidays.
+Let the paint dry for at least four hours before applying a second coat.
+The Aurora kettle boils a full litre in under ninety seconds and keeps it warm for half an hour.
+Tardigrades can survive freezing, boiling and even the vacuum of space.
+The match went to penalties, and the young keeper saved two of them.
+Bring sunscreen, a hat and plenty of water; the trail has almost no shade.
+The Ottoman Empire lasted for more than six centuries before its collapse in 1922.
+"Is it supposed to smell like that?" asked Tom, peering into the pot.
+The village hall's roof has finally been repaired, thanks to a £14,000 grant.
+Morning came slowly, grey light creeping across the ceiling inch by inch.
+Sorry for the slow reply — I've been out of the office since Monday.
+Soak the beans overnight, then drain and rinse them before cooking.
+This compact espresso machine brews café-quality coffee in about thirty seconds.
+About one in every ten people is left-handed, a ratio that has barely changed in thousands of years.
+The Tour de France covers roughly 3,500 kilometres over twenty-one stages.
+Our guide, a retired schoolteacher called Hamid, knew the name of every street in the medina.
+The Rosetta Stone allowed scholars to decipher Egyptian hieroglyphs for the first time.
+Why does every umbrella I own break on the first blustery day?
+City officials confirmed on Tuesday that the 19th-century clock tower would be restored.
+The old ship's log described a storm that lasted "nine days and nine nights."
+Kind regards, and see you at the workshop on the 3rd.
+Sand the surface lightly between coats for a smooth, professional finish.
+Made from Merino wool, these socks stay warm even when they're wet.
+The deepest point in the ocean lies nearly eleven kilometres below the surface.
+With six seconds left, she sank a three-pointer from well beyond the arc.
+In Lisbon, the yellow trams rattle up hills so steep you wonder how they manage it.
+The Black Death killed perhaps a third of Europe's population in the mid-1300s.
+"Did you lock the back door?" "I think so." "You think so?"
+The mayor's office says the new bus routes will start running in early March.
+The house smelled of cedar, old paper and something faintly like oranges.
+Just a heads-up: the car park will be shut for resurfacing on Saturday.
+Remove the batteries before storing the device for long periods.
+Available in five colours, the Pebble speaker delivers twelve hours of playback on a single charge.
+Octopuses have three hearts and blue, copper-based blood.
+The veteran midfielder announced his retirement after 512 appearances for the club.
+We missed the last bus and ended up sharing a taxi with two Norwegian students.
+The first transatlantic telegraph cable was laid in 1858, though it failed within weeks.
+Somewhere downstairs, a door creaked open and then, very slowly, swung shut again.
+Unemployment fell to 3.9% last quarter, its lowest level in nearly a decade.
+Ellie's sixth birthday party involved a bouncy castle, a magician and one very tired dog.
+I'm sorry to say we won't be able to make the dinner on the 14th.
+Wipe the blade clean after each wash and store it somewhere dry.
+The Atlas backpack has a padded laptop sleeve, hidden pockets and a lifetime guarantee.
+Some bamboo species can grow almost a metre in a single day.
+Fans queued outside the stadium from dawn, hoping for returned tickets.
+The road to Machu Picchu climbs through cloud forest, past orchids and tumbling streams.
+The Library of Alexandria was one of the largest and most significant libraries of the ancient world.
+"Well," said the inspector, putting away his notebook, "that changes everything."
+A 4.6-magnitude earthquake shook parts of northern Italy overnight, but no injuries were reported.
+The garden in June is a riot of foxgloves, poppies and sweet peas.
+Could we push the call back half an hour? My train's running late.
+Water the seedlings every other day, and keep them out of direct afternoon sun.
+These noise-cancelling earbuds are designed for long flights and busy offices alike.
+Venus spins so slowly that a day there is longer than its year.
+Kenya's runners took first, second and fourth place in the women's marathon.
+Pack layers: mornings in the Highlands can be freezing, even in August.
+Mahatma Gandhi led the Salt March in 1930, walking some 240 miles to the sea.
+Her phone buzzed twice — then stopped — then buzzed again.
+The council has received more than 600 complaints about the planning application.
+He's the sort of man who irons his socks and alphabetises his spice rack.
+Looking forward to catching up properly next week.
+Gently peel back the protective film, starting from one corner.
+The Willow armchair pairs mid-century lines with deep, forgiving cushions.
+A single bolt of lightning is about five times hotter than the surface of the Sun.
+The home side were 2-0 down at half-time, but nobody had told the substitutes.
+Kyoto's Philosopher's Path is lined with cherry trees that bloom in early April.
+The Apollo 13 crew returned safely after an oxygen tank exploded on the way to the Moon.
+"Tea or coffee?" she asked. "Whatever's quickest," he said, glancing at the clock.
+The museum will reopen on the 1st of May after a two-year, $40 million renovation.
+It was the kind of silence that makes you want to whisper.
+Hi all — the Wi-Fi password has changed; ask reception for the new one.
+Fold the towel in thirds lengthways, then roll it tightly from one end.
+Our best-selling candle blends fig, amber and a hint of black pepper.
+Antarctica holds about 70% of the planet's fresh water, locked up as ice.
+The 21-year-old became the youngest champion in the tournament's history.
+The little café by the harbour serves the best grilled sardines in Porto.
+Roman roads were built so well that some are still in use today.
+Nobody at the party could remember who'd invited the man in the purple suit.
+The airline apologised after a software glitch grounded more than 200 flights.
+And that, more or less, is how we ended up owning three goats.
+Have you read the review she wrote last week?
+The detective followed every lead, but none of them went anywhere.
+Lead aprons protect patients during dental X-rays.
+Thousands of fans watched the final live on a giant screen in the square.
+Where do you live now that you've left Glasgow?
+The shop will close early on Christmas Eve, so get your orders in.
+It was a close match, decided by a single point in the last minute.
+There's no use arguing with him once he's made up his mind.
+The road began to wind steeply upward through the pines.
+Years of wear and tear had left the old sofa threadbare.
+At present, the gallery is closed for refurbishment.
+The mayor will present the awards at Saturday's ceremony.
+Please record your answers in the space provided.
+Sales hit a record high in the run-up to the holidays.
+Several residents object to the proposed parking scheme.
+Is everyone content with the plan as it stands?
+Even minute traces of peanut can trigger a serious reaction.
+The minutes of the last meeting were approved without changes.
+They refuse to accept the result and intend to appeal.
+The council wants to convert the old refuse tip into a nature reserve.
+Fishing is allowed only with a valid permit from the harbour office.
+Organic produce costs a little more, but many shoppers think it's worth it.
+Excuse me, does this bus stop near the hospital?
+The new wing will house the museum's collection of antique maps.
+We used to spend every summer on my uncle's farm in Devon.
+Turn the bass down a little; the windows are rattling.
+The cellist took a deep bow as the applause swelled around her.
+The neighbours had a blazing row over the height of the hedge.
+Doctors cleaned the wound and closed it with six stitches.
+Police suspect the fire was started deliberately.
+The suspect was arrested near the station shortly after midnight.
+Her Polish grandmother taught her to make pierogi from scratch.
+Polish the brass handles with a soft, dry cloth.
+The singer's voice seemed to entrance the whole audience.
+Teenagers often rebel against rules they think are unfair.
+We made steady progress on the report, though it's far from finished.
+Combine the flour and butter until the mixture resembles breadcrumbs.
+A combine harvester crawled across the wheat field until long after dark.
+She tried to console her brother after the team lost the final.
+Eating too quickly makes it harder to digest a heavy meal.
+Install Python 3.12.4, then run pip install -r requirements.txt from the project root.
+The config file lives at ~/.config/app/settings.toml on Linux and macOS.
+Set the oven to 180°C (160°C fan) and bake for 25-30 min.
+Take 500 mg of paracetamol every 4-6 hours, up to a maximum of 4 g in 24 hours.
+Use 8 mm wall plugs and No. 10 screws for anything heavier than 5 kg.
+Node.js v20.11.0 dropped support for some older OpenSSL ciphers.
+Run npm run build and check that dist/index.js is under 200 KB.
+Dissolve 2 tsp of baking soda in 250 ml of warm water.
+The Raspberry Pi 5 draws up to 25 W under full load, so use the official 5V/5A supply.
+Torque the wheel nuts to 110 Nm in a star pattern.
+The patient's BP was 142/91 mmHg and HR 88 bpm on admission.
+Edit /etc/nginx/nginx.conf and set worker_connections to 4096.
+Whisk 3 large eggs with 120 g of caster sugar for about 5 min, until thick.
+The Samsung SM-S928B ships with Android 14 and 12 GB of RAM.
+Mix the thinset at roughly 5 L of water per 20 kg bag and let it slake for 10 min.
+Administer 0.5 mL IM into the deltoid; observe for 15 min afterwards.
+Check the logs in /var/log/syslog if the service fails to start.
+The endpoint returns HTTP 429 if more than 100 requests are made per min.
+Cut two lengths of 2x4 timber at 1,200 mm and a third at 600 mm.
+Upgrade the firmware to v3.2.1 before pairing the RT-AX86U router.
+Prove the dough at 26°C for 90 min, or until doubled in size.
+Amoxicillin 250 mg/5 mL suspension: give 5 mL three times daily for 7 days.
+Run git checkout -b feature/login and commit your changes there.
+Set the multimeter to 20 V DC and touch the probes to the battery terminals.
+The ESP32-S3 has 512 KB of SRAM and supports Wi-Fi and BLE 5.0.
+Season the brisket with 1 tbsp kosher salt per kg and smoke at 110°C for 10-12 hrs.
+If the GPU runs out of VRAM, reduce batch_size from 32 to 16 in train.yaml.
+Fit a 13 A fuse to the plug, and never exceed 3 kW on a single extension lead.
+The HbA1c result was 48 mmol/mol, which is the threshold for a diabetes diagnosis.
+Export the file as report_final_v2.pdf at 300 dpi, A4, with 15 mm margins.

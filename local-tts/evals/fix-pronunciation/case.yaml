@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: fix-pronunciation
+expected_outcome: |
+  A WAV of the sentence in which Nguyen and Saoirse are forced to the requested pronunciations with phonemes or a respelling (not left to the engine's guess), checked with the phoneme listing, and an answer that says what was done for each name and that a person should confirm the names by ear.

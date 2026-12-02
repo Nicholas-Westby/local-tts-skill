@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: product-voiceover-captions
+expected_outcome: |
+  A WAV of 13 to 22 seconds in a confident female voice with its word-timing JSON, an .srt file whose lines match the spoken words, and an HTML page that plays it. The check passed (or its warnings were dealt with), the made-up name HydraLoop was looked at, and the answer says plainly that the audio was verified by measurement and not by listening.
