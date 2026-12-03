@@ -131,19 +131,125 @@ test("tune finds settings for targets given as numbers, and the clip remembers t
   assert.match(auto.out, /closest voices before tuning/);
 });
 
-test("a text longer than one model call is spoken whole", { skip }, () => {
+/** Silences of 0.5 s or more that follow a word without punctuation: pauses in the middle of a phrase. */
+const brokenPhrases = (words: { w: string; s: number; e: number }[], boundaries: number[] = []) =>
+  words.slice(0, -1).filter((word, i) => /[\p{L}\p{N}]$/u.test(word.w) && !boundaries.includes(i) && words[i + 1].s - word.e >= 0.5).map((word) => word.w);
+
+test("a script of several paragraphs, longer than one model call, is spoken whole and never pauses inside a phrase", { skip }, () => {
   const wav = join(dir, "long.wav");
-  const text = ["tech_overview", "product_intro", "calm_narrator", "bedtime_story", "service_update"].map((name) => readFileSync(fixture(name), "utf8").trim()).join("\n\n");
+  const paragraphs = ["tech_overview", "product_intro", "calm_narrator", "bedtime_story", "service_update"].map((name) => readFileSync(fixture(name), "utf8").trim());
+  const text = paragraphs.join("\n\n");
   const script = join(dir, "long.txt");
   writeFileSync(script, text);
   assert.equal(run("say.ts", "--script", script, "--out", wav).status, 0);
   const data = sidecar(wav);
   assert.equal(data.words.length, text.split(/\s+/).length);
   assert.ok(data.duration_s > 60, `${data.duration_s} s`);
+  assert.deepEqual(data.notes, []);
+  assert.deepEqual(brokenPhrases(data.words), []);
+  // every paragraph is a segment, and the silence between two of them is the paragraph gap
+  assert.deepEqual(data.segments.map((s: { n_words: number }) => s.n_words), paragraphs.map((p) => p.split(/\s+/).length));
+  assert.ok(data.paragraph_gap >= 0.7 && data.paragraph_gap <= 2, `${data.paragraph_gap}`);
+  for (const [i, segment] of data.segments.slice(1).entries()) assert.ok(Math.abs(segment.start - data.segments[i].end - data.paragraph_gap) < 0.002, `gap ${i}`);
   const report = join(dir, "long.report.json");
   run("check.ts", wav, "--json", report);
-  const { wer, status } = JSON.parse(readFileSync(report, "utf8"));
+  const { wer, status, checks } = JSON.parse(readFileSync(report, "utf8"));
   assert.ok(wer <= 0.02 && status !== "fail", `WER ${wer}, ${status}`);
+  assert.equal(checks.find((c: { name: string }) => c.name === "phrasing").status, "pass");
+});
+
+test("a list without bullets: every line is a sentence with a sentence's pause after it, whatever paragraph gap is asked for", { skip }, () => {
+  const wav = join(dir, "list.wav");
+  const script = join(dir, "list.txt");
+  writeFileSync(script, "Tonight we present three awards.\n\nGolden Boot: Jaden Okafor, 19 goals\nGolden Glove: Kaitlin Brzezinski\nCoach of the Year: Shanae Lindqvist\n\nThank you for a wonderful season.\n");
+  const gaps = (data: { segments: { start: number; end: number }[] }) => data.segments.slice(1).map((segment, i) => +(segment.start - data.segments[i].end).toFixed(2));
+  assert.equal(run("say.ts", "--script", script, "--out", wav).status, 0);
+  const own = sidecar(wav);
+  assert.deepEqual(own.segments.map((s: { n_words: number }) => s.n_words), [5, 6, 4, 6, 6]);
+  assert.deepEqual(own.sentence_ends, [4, 10, 14, 20, 26]);
+  const [, line] = gaps(own);
+  assert.ok(line >= 0.3 && line < own.paragraph_gap, `${line} s after a line, ${own.paragraph_gap} s after a paragraph`);
+  assert.deepEqual(gaps(own), [own.paragraph_gap, line, line, own.paragraph_gap]);
+  assert.equal(run("say.ts", "--script", script, "--paragraph-gap", "2", "--out", wav).status, 0);
+  assert.deepEqual(gaps(sidecar(wav)), [2, line, line, 2]);
+  const srt = run("captions.ts", wav, "--format", "srt").out.split("\n").filter((row) => /[a-z]/.test(row));
+  assert.deepEqual(srt, ["Tonight we present three awards.", "Golden Boot: Jaden Okafor, 19 goals", "Golden Glove: Kaitlin Brzezinski", "Coach of the Year: Shanae Lindqvist", "Thank you for a wonderful season."]);
+});
+
+test("a sentence too long for one call is cut at a comma and the clip says so; one piece of text without marks still comes out whole", { skip }, () => {
+  const clause = ["when the ferry finally left the harbour that morning", "an hour late and with a list to starboard that nobody on board mentioned", "the passengers pressed against the rail to watch the town slide away behind them", "the church tower first and then the cranes of the container port", "then the long grey breakwater with its small red light", "and after that nothing at all but water and gulls and the flat white sky"];
+  const sentence = `${[...clause, ...clause].join(", ")}.`;
+  const wav = join(dir, "sentence.wav");
+  const said = run("say.ts", "--text", sentence, "--out", wav);
+  assert.equal(said.status, 0);
+  assert.match(said.out, /note: a sentence longer than the model takes in one call .* was cut after ".+," \(at a comma\)/);
+  const data = sidecar(wav);
+  assert.equal(data.words.length, sentence.split(" ").length);
+  assert.deepEqual(brokenPhrases(data.words), []);
+
+  const words = Array.from({ length: 130 }, (_, i) => ["seven", "green", "bottles", "standing", "on", "the", "wall"][i % 7]).join(" ");
+  const bare = run("say.ts", "--text", words, "--out", join(dir, "bare.wav"));
+  assert.equal(bare.status, 0);
+  assert.match(bare.out, /\(no punctuation there\)/);
+  assert.equal(sidecar(join(dir, "bare.wav")).words.length, 130);
+});
+
+test("a voice that pauses after every sentence pauses there and nowhere else; captions break there too", { skip }, () => {
+  // full stops that end nothing: titles, a date, a link's text, a time before a day; and a quotation before "said"
+  const text = 'She met Dr. Lee and Mr. Hart at St. Mary\'s on [Dec. 2](=December second). Doors open at 9 a.m. Monday. "Who is there?" said a voice. We close at 7 p.m. Admission is free.';
+  const sentences = ["She met Dr. Lee and Mr. Hart at St. Mary's on Dec. 2.", "Doors open at 9 a.m. Monday.", '"Who is there?" said a voice.', "We close at 7 p.m.", "Admission is free."];
+  const wav = join(dir, "sentences.wav");
+  assert.equal(run("say.ts", "--text", text, "--persona", "warm-storyteller", "--out", wav).status, 0);
+  const data = sidecar(wav);
+  const words: { w: string; s: number; e: number }[] = data.words;
+  // every sentence is a segment, and the long silences are the ones placed between them
+  const segments: { first_word: number; n_words: number }[] = data.segments;
+  assert.deepEqual(segments.map((s) => words.slice(s.first_word, s.first_word + s.n_words).map((word) => word.w).join(" ")), sentences);
+  const long = words.slice(0, -1).flatMap((word, i) => (words[i + 1].s - word.e >= 0.6 ? [i + 1] : []));
+  assert.deepEqual(long, segments.slice(1).map((s) => s.first_word));
+  const checked = run("check.ts", wav);
+  assert.match(checked.out, /ok +pauses +4 placed/);
+  assert.match(checked.out, /ok +phrasing/);
+  const captions = run("captions.ts", wav, "--format", "srt", "--chars", "80").out.split("\n").filter((line) => /[a-z]/i.test(line));
+  assert.deepEqual(captions, [...sentences.slice(0, 2), '"Who is there?"', "said a voice.", ...sentences.slice(3)]);
+  // a short caption does not end on a bare number, a title or a word that leads on: "at 9 a.m." and "Dr. Lee" stay together
+  const narrow = run("captions.ts", wav, "--format", "srt", "--chars", "20").out.split("\n");
+  for (const line of ["She met Dr. Lee", "and Mr. Hart", "Doors open", "at 9 a.m. Monday."]) assert.ok(narrow.includes(line), narrow.join(" | "));
+
+  // a pause put where no sentence ends is reported: here a clip whose data says the second sentence starts a word late
+  const moved = join(dir, "moved.wav");
+  writeWav(moved, readWav(wav).audio, 24000);
+  const first: number = data.segments[1].first_word;
+  const shifted = words.map((word, i) => (i === first ? { ...word, s: words[i - 1].e + 0.02, e: words[i - 1].e + 0.1 } : word));
+  writeFileSync(moved.replace(/\.wav$/, ".json"), JSON.stringify({ ...data, words: shifted }));
+  assert.match(run("check.ts", moved, "--no-recognise").out, /WARN phrasing +silence where the script has no punctuation: \d\.\d+ s after "Doors"/);
+});
+
+test("a pronunciation link of several words keeps its neighbours in one synthesis call", { skip }, () => {
+  const wav = join(dir, "link.wav");
+  assert.equal(run("say.ts", "--text", "Welcome to [New York](/nˈu jˈɔɹk/) today. {pause:0.5} {cue:next}Then on by train.", "--out", wav).status, 0);
+  const data = sidecar(wav);
+  assert.deepEqual(data.notes, []);
+  assert.deepEqual(data.words.map((w: { w: string }) => w.w), ["Welcome", "to", "New York", "today.", "Then", "on", "by", "train."]);
+  assert.equal(data.cues[0].word, 4);
+});
+
+test("a word is read from the whole script, however the audio is made: the listing and the clip agree", { skip }, () => {
+  // "has read" is the past; "read every one." alone is the present. The pause makes two segments, and the model
+  // leaves no silence between them, so each is spoken in a call of its own.
+  const text = "She has {pause:0.4}read every one.";
+  const listed = (source: string) => /^read\s+\/([^/]+)\//m.exec(run("say.ts", "--text", source, "--phonemes").out)?.[1];
+  assert.equal(listed("read every one."), "ɹˈid");
+  assert.equal(listed(text), "ɹˈɛd");
+  const wav = join(dir, "read.wav");
+  assert.equal(run("say.ts", "--text", text, "--out", wav).status, 0);
+  const data = sidecar(wav);
+  assert.deepEqual(data.chosen_readings.map((c: { word: string; phonemes: string }) => [c.word, c.phonemes]), [["read", "ɹˈɛd"]]);
+  assert.match(data.phonemes.join(" "), /ɹˈɛd ˈɛvəɹi/);
+  // passages placed with {at:T} are parts of one text as well (the second is spoken again, faster, to fit)
+  const timed = join(dir, "read-timed.wav");
+  assert.equal(run("say.ts", "--text", "{at:0.5}She has {at:1.1}read every one aloud {at:1.6}to the class.", "--out", timed).status, 0);
+  assert.deepEqual(sidecar(timed).chosen_readings.map((c: { phonemes: string }) => c.phonemes), ["ɹˈɛd"]);
 });
 
 test("script and recognised text are compared by sound, and differences are reported in reading order", { skip }, async () => {
@@ -177,17 +283,26 @@ test("script and recognised text are compared by sound, and differences are repo
 });
 
 test("phonemes: overrides are used, British voices use British sounds, unknown words are flagged", { skip }, () => {
-  const us = run("say.ts", "--text", "The [Kokoro](/kəkˈɔɹO/) harbour, by Novalume.", "--phonemes").out;
+  const us = run("say.ts", "--text", "The [Kokoro](/kəkˈɔɹO/) harbour, by Novalume and Achterberg.", "--phonemes").out;
   assert.match(us, /Kokoro +\/kəkˈɔɹO\//);
   assert.match(us, /harbour +\/hˈɑɹbəɹ\//);
   assert.match(us, /Novalume .*guessed/);
+  assert.match(us, /Achterberg .*second dictionary/);
   assert.match(run("say.ts", "--voice", "bf_emma", "--text", "The harbour.", "--phonemes").out, /harbour +\/hˈɑːbə\//);
+  // a blank line where a sentence ends; an abbreviation that ends one is shown with its full stop
+  assert.match(run("say.ts", "--text", "We close at 4 p.m. The bus leaves at five.", "--phonemes").out, /\np\.m\. +\/[^/\n]+\/\n\nThe /);
   // a word forced to other sounds is checked against those sounds, not against its spelling
   const wav = join(dir, "names.wav");
-  assert.equal(run("say.ts", "--text", "Welcome to [Nguyen](/wˈɪn/) and [Saoirse](/sˈɪɹʃə/) Analytics, where every Kubernetes cluster is monitored around the clock.", "--out", wav).status, 0);
+  const made = run("say.ts", "--text", "Welcome to [Nguyen](/wˈɪn/) and [Saoirse](/sˈɪɹʃə/) Analytics, where every Kubernetes cluster is monitored around the clock.", "--out", wav);
+  assert.equal(made.status, 0, made.out);
+  assert.match(made.out, /so guessed: Kubernetes\./);
+  // a name that only the second dictionary has is listed with its sounds, for the caller to check
+  const named = run("say.ts", "--text", "Ask Ms. Achterberg.", "--out", join(dir, "named.wav"));
+  assert.match(named.out, /names from the second dictionary, which has a few in a hundred wrong: Achterberg \/ˈæktəɹbəɹɡ\/\. Check/);
+  assert.deepEqual(sidecar(join(dir, "named.wav")).named_words, ["Achterberg /ˈæktəɹbəɹɡ/"]);
   const checked = run("check.ts", wav);
   assert.equal(checked.status, 0, checked.out);
-  assert.match(checked.out, /given in phonemes and written by the recogniser: "Nguyen" as "/);
+  assert.match(checked.out, /said as a link or a rule gives them, and heard that way: "Nguyen" heard as "/);
   assert.equal(sidecar(wav).text.split(" ")[2], "Nguyen");
 });
 

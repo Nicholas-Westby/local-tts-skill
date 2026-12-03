@@ -3,15 +3,18 @@
 To fix a pronunciation, first look at what the engine does, then change only what is wrong:
 
 ```bash
-node scripts/say.ts --text "Meet the Novalume Sundial." --phonemes
+node scripts/say.ts --text "Meet the Novalume Sundial, the lead sponsor." --phonemes
 # Novalume   /nˈOvᵊljˌum/   guessed: not in the dictionary
-node scripts/say.ts --text "Meet the [Novalume](/nˈOvəlˌum/) Sundial." --out out/meet.wav
+# lead       /lˈid/   chosen: guide, in front, a leash or cable; for the other reading (the metal) write [lead](/lˈɛd/)
+node scripts/say.ts --text "Meet the [Novalume](/nˈOvəlˌum/) Sundial, the lead sponsor." --out out/meet.wav
 ```
 
-`--phonemes` works with `--script` too. A respelling in plain letters ("Nova-loom") is often enough and
-easier to get right, but it also changes the word in the captions and word times; a phoneme link keeps the
-word as written. Put `ˈ` before the vowel of the stressed syllable and `ˌ` before a secondary stress; a word
-with no stress mark sounds swallowed. A link may cover several words: `[New York](/nˈu jˈɔɹk/)`.
+`--phonemes` works with `--script` too, and that is how to check a script: a reading can depend on the lines
+around the word. For a word with two readings, the line holds the link for the other one: copy it as printed.
+For anything else, other words are often enough and easier to get right than phonemes: `[Novalume](=nova loom)`
+says "nova loom" and keeps "Novalume" in the captions and word times, as a phoneme link does. In phonemes, put
+`ˈ` before the vowel of the stressed syllable and `ˌ` before a secondary stress; a word with no stress mark
+sounds swallowed. A link may cover several words: `[New York](/nˈu jˈɔɹk/)`.
 
 `check.ts` compares a linked word by the sounds it was given, and prints what the recogniser wrote for it
 ("Nguyen" as "Wynn"): that spelling is the evidence of how it came out.

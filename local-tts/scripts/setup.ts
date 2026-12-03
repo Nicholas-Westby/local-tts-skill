@@ -18,6 +18,7 @@ const PACKAGES: Record<string, string> = { "onnxruntime-node": "1.31.1", phonemi
 const KOKORO = "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.1/";
 const MISAKI = "https://raw.githubusercontent.com/hexgrad/misaki/e820629b96334db28227df37f280e4836d46fadb/misaki/data/";
 const MOONSHINE = "https://huggingface.co/onnx-community/moonshine-base-ONNX/resolve/b1e9b6aae3c3c7298f10c3798393fdf38e8fbbad/";
+const CMUDICT = "https://raw.githubusercontent.com/cmusphinx/cmudict/74790861f652b15e4ac49015a90074ad62a27690/";
 
 interface Download {
   name: string;
@@ -34,6 +35,7 @@ const FILES: Download[] = [
   { name: "us_silver.json", url: MISAKI + "us_silver.json", bytes: 3099517, sha256: "de8f67be911bb6c659187b4a65fd966b6a30e56350e0f790d763210b053ac475" },
   { name: "gb_gold.json", url: MISAKI + "gb_gold.json", bytes: 2838552, sha256: "29e62f4b60261c88f7f3c2c7811ca3825978948090b72d2b27d565b729282f71" },
   { name: "gb_silver.json", url: MISAKI + "gb_silver.json", bytes: 3663898, sha256: "48131e2d92ccc41655f4543e87e0f938e71463eb5a54be7f0693bb712ebb6bce" },
+  { name: "cmudict.dict", url: CMUDICT + "cmudict.dict", bytes: 3618488, sha256: "81917843c7f44ce2b094ac63873c2c7a4cf802040792c455ba3ca406891c3d22" },
   { name: "moonshine-base-encoder.onnx", url: MOONSHINE + "onnx/encoder_model_quantized.onnx", bytes: 20513063, sha256: "1dd9ab0a7f987113d30affcba5a068d11c8f90fa0223caa3e491ade431ad9751" },
   { name: "moonshine-base-decoder.onnx", url: MOONSHINE + "onnx/decoder_model_merged_quantized.onnx", bytes: 42498870, sha256: "cc9f3cd6698a369c6008b41aa60aa3fb3322e7f03c9bdf19d8e6b7200afca4f3" },
   { name: "moonshine-base-tokenizer.json", url: MOONSHINE + "tokenizer.json", bytes: 3761754, sha256: "7b913404bdd039af4756783218af4440bc07fb7d6d8258d677e34f95b3ec416f" },

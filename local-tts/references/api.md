@@ -29,7 +29,7 @@ const made = await produce(engine, script, settings);
 // Last argument: extra fields for the JSON; `persona` (or `targets: "pace=..."`) is what check.ts scores against.
 writeClip("out/harbour.wav", made, script, settings, { persona: "calm-narrator" });
 
-const report = await verify(made.audio, SAMPLE_RATE, made.spoken, { voice: settings.voice, words: made.words, segments: made.segments, cues: made.cues, fit: made.fit });
+const report = await verify(made.audio, SAMPLE_RATE, made.spoken, { voice: settings.voice, script, words: made.words, segments: made.segments, cues: made.cues, fit: made.fit });
 // report.status  "pass" | "warn" | "fail"     report.checks    [{ name, status, detail }] (a check can also be "skipped")
 // report.wer     share of words heard wrong   report.delivery  { f0_median_hz, f0_range_st, words_per_min, pause_mean_s, final_fall_st, ... }
 const scored = score(report.delivery, TARGETS[persona.targets]);   // { met, of, rows }: the persona's targets, as check.ts prints them
@@ -38,7 +38,7 @@ const scored = score(report.delivery, TARGETS[persona.targets]);   // { met, of,
 | Module | What it holds |
 |---|---|
 | `kokoro.ts` | `Kokoro.load`, `engine.synth(text, voice, speed)` for one raw call, `engine.phonemize`, voice specs and sliders |
-| `render.ts` | `produce` (script to finished audio), `writeClip` |
+| `render.ts` | `produce` (script to finished audio), `writeClip`, `scriptTokens` (every word with its phonemes, `ends` on the last of a sentence, as `say.ts --phonemes` lists them) |
 | `markup.ts` | `parse` for the `{...}` directives |
 | `verify.ts` | `verify`, `compareText` (script against recognised text), `describeReport` |
 | `prosody.ts` | `measure(audio, sampleRate, words)`: the delivery numbers; `pitchTrack` |

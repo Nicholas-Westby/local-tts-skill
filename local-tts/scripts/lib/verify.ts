@@ -4,6 +4,7 @@ import { type SignalStats, type TimedWord, acousticOnsets, frameRms, refineWordE
 import { Recognizer } from "./asr.ts";
 import { type G2P, createG2P } from "./g2p.ts";
 import { timbreOf } from "./kokoro.ts";
+import { parse, splitWords } from "./markup.ts";
 import { highpass, lufs } from "./master.ts";
 import { MODELS } from "./paths.ts";
 import { type Score, describe } from "./personas.ts";
@@ -244,11 +245,13 @@ export async function verify(audio: Float32Array, sr: number, text: string, side
     report.forced = compared.forced;
     // With word times for every word of the text, a difference can be pointed at.
     if (words.length === compared.words) for (const error of compared.errors) error.at_s = (words[error.word] ?? words[words.length - 1]).s;
-    const pairs = (list: Alike[]) => list.slice(0, 4).map((a) => `"${a.expected.replace(/[.,;:!?]+$/, "")}" as "${a.heard.replace(/[.,;:!?]+$/, "")}"`).join(", ");
+    const bare = (word: string) => word.replace(/[.,;:!?]+$/, "");
+    const pairs = (list: Alike[]) => list.slice(0, 4).map((a) => `"${bare(a.expected)}" as "${bare(a.heard)}"`).join(", ");
+    const forced = compared.forced.filter((a) => bare(a.expected).toLowerCase() !== bare(a.heard).toLowerCase()); // "3" heard as "3" says nothing
     const listing = compared.errors.slice(0, 6).map((e) => (e.type === "missing" ? `missing "${e.expected}"` : e.type === "extra" ? `extra "${e.heard}"` : `"${e.expected}" heard as "${e.heard}"`) + (e.at_s === undefined ? "" : ` at ${e.at_s.toFixed(1)} s`));
     const notes =
       (compared.alike.length ? `; written differently but sounding alike: ${pairs(compared.alike)} (a person should confirm)` : "") +
-      (compared.forced.length ? `; given in phonemes and written by the recogniser: ${pairs(compared.forced)}` : "");
+      (forced.length ? `; said as a link or a rule gives them, and heard that way: ${pairs(forced).replaceAll('" as "', '" heard as "')}` : "");
     if (!compared.errors.length) check("words", "pass", `the recogniser heard all ${compared.words} words of the script${notes}`);
     else {
       check("words", compared.wer <= 0.1 ? "warn" : "fail", `${compared.errors.length} difference${compared.errors.length > 1 ? "s" : ""} in ${compared.words} words: ${listing.join("; ")}${notes}`);
@@ -290,6 +293,25 @@ export async function verify(audio: Float32Array, sr: number, text: string, side
   }
   const longestPlaced = gaps.reduce((m, g) => Math.max(m, g.measured_s), 0);
   if (signal.longest_internal_pause_s > Math.max(1.5, longestPlaced + 0.15)) check("stalls", "warn", `${signal.longest_internal_pause_s} s of silence inside the speech that the script did not ask for`);
+
+  // A long silence where the script has no punctuation and no directive breaks a phrase in two. The model's own
+  // pauses inside a phrase stayed under 0.46 s at normal pace and reached 0.54 s with the slowest persona, and
+  // a pause placed after a sentence is 0.75 s or more: 0.6 s tells them apart. Only the script's own breaks are
+  // let through (a directive, the end of a line): a pause placed between sentences has to follow one.
+  if (words.length > 1) {
+    let boundaries = new Set((sidecar.segments ?? []).map((segment) => segment.first_word - 1));
+    if (sidecar.script !== undefined) {
+      const asked = new Set<number>();
+      let n = 0;
+      for (const segment of parse(sidecar.script).segments) for (const line of segment.text.split("\n")) asked.add((n += splitWords(line).length) - 1);
+      if (n === words.length) boundaries = asked;
+    }
+    const broken = words.slice(0, -1).flatMap((word, i) => {
+      const silent = words[i + 1].s - word.e;
+      return silent >= 0.6 && word.e > word.s && /[\p{L}\p{N}]["'”’)\]]*$/u.test(word.w) && !boundaries.has(i) ? [`${silent.toFixed(2)} s after "${word.w}" at ${word.e.toFixed(1)} s`] : [];
+    });
+    check("phrasing", broken.length ? "warn" : "pass", broken.length ? `silence where the script has no punctuation: ${broken.slice(0, 4).join("; ")}${broken.length > 4 ? ` and ${broken.length - 4} more` : ""}` : "no pause of 0.6 s or more inside a phrase");
+  }
 
   // 5. Is the amount of speech plausible for the text? Catches truncated, looping and stalled output without the recogniser.
   let syllables = 0;

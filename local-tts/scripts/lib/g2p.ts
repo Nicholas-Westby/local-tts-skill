@@ -14,22 +14,43 @@
 // - No spaCy. `tokenize` reproduces spaCy's English tokenizer rules (spaCy is MIT, by Explosion:
 //   licenses/spaCy-MIT.txt) for ordinary Latin-script text (prefixes, suffixes, infixes,
 //   abbreviations, URLs), and `tagWords` guesses the few part-of-speech tags en.py looks at (see
-//   the table above `tagWords`). Where a heteronym's tag cannot be guessed the lexicon's DEFAULT
-//   entry is used, as misaki does without a tag.
+//   the table above `tagWords`).
+// - A word with two readings ("lives", "record", "read") is decided by heteronyms.ts from the
+//   words around it, where misaki goes by spaCy's tag.
+// - Text that is not read as written (12:05, 5 km, Lt. Col., pages 3-7) gets its words from
+//   spoken.ts.
+// - A word the two dictionaries lack, such as a name, is looked up in CMUdict (cmudict.ts) before
+//   espeak-ng is asked to guess; assets/names.json corrects names the dictionaries get wrong.
+// - An ordinary word in capitals is read as the word ("FREE SHIPPING", "It WORKS!"), not spelled.
+// - A full stop after a single capital ends the sentence where a sentence plainly begins after
+//   it ("plan B. Then..."), and an emoji is not read out.
 // - Numbers are spelled by `cardinal`/`ordinal`/`year`/`floatWords`, written here to give the
 //   words num2words gives for English (exact for integers below 2^53).
 // - The espeak-ng fallback is espeak-ng compiled to WebAssembly (npm `phonemizer`), which has
 //   no tie option; the tie marks misaki's mapping relies on are restored by `restoreTies`.
-// - Ratings: 5 inline override, 4 gold lexicon or special case, 3 silver lexicon or derived,
-//   1 espeak fallback (misaki reports 2), null for punctuation.
+// - Ratings: 5 inline override, 4 gold lexicon, special case or chosen reading, 3 silver lexicon
+//   or derived, 2 CMUdict, 1 espeak fallback (misaki reports 2), null for punctuation.
 // - The gold/silver dictionaries are read from `dataDir` (not bundled); their case variants
 //   (misaki's grow_dictionary) are resolved lazily on lookup.
 
+import { existsSync, readFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import { dep } from "./paths.ts";
+import { Names, toBritish } from "./cmudict.ts";
+import { type Choice, Chooser } from "./heteronyms.ts";
+import { ASSETS, dep } from "./paths.ts";
+import { OPENERS, readings } from "./spoken.ts";
 
-export interface G2PToken { text: string; phonemes: string; whitespace: string; rating: number | null }
+export interface G2PToken {
+  text: string;
+  phonemes: string;
+  whitespace: string;
+  rating: number | null;
+  /** The words this token was read as, where it is not read as written: "twelve oh five" for 12:05. */
+  as?: string;
+  /** For a word with two readings ("lives", "record"): what the chosen one is, and the one that was not chosen. */
+  chosen?: { is: string; other: string; otherIs: string };
+}
 export interface G2P { (text: string): Promise<G2PToken[]>; british: boolean }
 
 type Entry = string | Record<string, string | null>;
@@ -48,6 +69,12 @@ interface MToken {
   numFlags: string;
   prespace: boolean;
   rating: number | null;
+  /** The words given for this token by a [text](=words) link or by spoken.ts. */
+  as: string | null;
+  /** The reading chosen for a word that has two (heteronyms.ts). */
+  reading: Choice | null;
+  /** In a token merged from several ("last-minute"): the readings chosen for its parts, in order. */
+  parts: [string, Choice][];
 }
 
 interface Context { futureVowel: boolean | null; futureTo: boolean }
@@ -55,7 +82,7 @@ interface Context { futureVowel: boolean | null; futureTo: boolean }
 function mtoken(text: string, tag: string, whitespace: string, from?: Partial<MToken>): MToken {
   return {
     text, tag, whitespace, phonemes: null, isHead: true, alias: null, stress: null, currency: null,
-    numFlags: "", prespace: false, rating: null, ...from,
+    numFlags: "", prespace: false, rating: null, as: null, reading: null, parts: [], ...from,
   };
 }
 
@@ -169,15 +196,49 @@ function floatWords(s: string): string {
 
 // ----------------------------------------------------------------------------- lexicon
 
+// The consonants of a pronunciation with one mark per run of vowels: enough to tell "Los" from "lows".
+const skeleton = (ps: string) => ps.replaceAll("ʔn", "tᵊn").replace(/[ˈˌː]/g, "").replace(/[AIOWYQaiuæɑɒəɛɪʊʌɔɜᵊᵻ]+/g, "V").replaceAll("ɾ", "t");
+
+// The plural of "house" is said with a z, in compounds too ("houses", "greenhouses"), and "mouths" with the th of
+// "this", as nouns and as verbs. The dictionaries give the nouns the voiceless sound.
+const voiced = (word: string, ps: string) => (/houses$/i.test(word) ? ps.replace(/Ws(?=[ᵻɪə]z$)/, "Wz") : /^mouths$/i.test(word) ? ps.replace(/θs$/, "ðz") : ps);
+
 class Lexicon {
   british: boolean;
   golds: Dict;
   silvers: Dict;
+  names: Names | null;
+  fixes = new Map<string, string>();
+  phrases = new Map<string, string[]>();
 
-  constructor(british: boolean, golds: Dict, silvers: Dict) {
+  constructor(british: boolean, golds: Dict, silvers: Dict, names: Names | null) {
     this.british = british;
     this.golds = golds;
     this.silvers = silvers;
+    this.names = names;
+    if (!names) return;
+    for (const dict of [golds, silvers]) {
+      for (const word of Object.keys(dict)) {
+        if (!/(?:houses|^mouths)$/i.test(word)) continue;
+        const entry = dict[word];
+        dict[word] = typeof entry === "string" ? voiced(word, entry) : Object.fromEntries(Object.entries(entry).map(([key, ps]) => [key, ps && voiced(word, ps)]));
+      }
+    }
+    // assets/names.json: names the dictionaries get wrong, corrected by hand
+    const table: { us: Record<string, string>; gb: Record<string, string>; phrases: Record<string, string> } = JSON.parse(readFileSync(join(ASSETS, "names.json"), "utf8"));
+    const local = (ps: string, word: string) => (british ? toBritish(ps, word) : ps);
+    for (const [word, ps] of Object.entries(table.us)) this.fixes.set(word, local(ps, word));
+    for (const [phrase, ps] of Object.entries(table.phrases)) {
+      const words = phrase.split(" ");
+      this.phrases.set(phrase, ps.split(" ").map((p, i) => local(p, words[i])));
+    }
+    // British voices: a word of their own, or a phrase of their own ("Pall Mall")
+    if (british) for (const [key, ps] of Object.entries(table.gb)) key.includes(" ") ? this.phrases.set(key, ps.split(" ")) : this.fixes.set(key, ps);
+  }
+
+  /** The hand-corrected pronunciation of a name, if it has one. A key with a capital letter matches that spelling only. */
+  fixed(word: string): string | null {
+    return this.fixes.get(word) ?? this.fixes.get(word.toLowerCase()) ?? null;
   }
 
   // misaki's grow_dictionary, resolved on lookup: "Word" finds "word" and "word" finds "Word".
@@ -235,7 +296,7 @@ class Lexicon {
   }
 
   isKnown(word: string): boolean {
-    if (this.gold(word) !== undefined || SYMBOLS.has(word) || this.silver(word) !== undefined) return true;
+    if (this.gold(word) !== undefined || SYMBOLS.has(word) || this.silver(word) !== undefined || this.fixed(word) !== null) return true;
     if (!isAlpha(word) || !lexiconOrds(word)) return false;
     if (word.length === 1) return true;
     if (word === word.toUpperCase() && this.gold(word.toLowerCase()) !== undefined) return true;
@@ -243,6 +304,8 @@ class Lexicon {
   }
 
   lookup(word: string, tag: string | null, stress: number | null, ctx: Context | null): Result {
+    const fix = this.fixed(word);
+    if (fix !== null) return [applyStress(fix, stress), 4];
     let isNNP = false;
     if (isUpper(word) && this.gold(word) === undefined) {
       word = word.toLowerCase();
@@ -331,6 +394,9 @@ class Lexicon {
   getWord(word: string, tag: string, stress: number | null, ctx: Context): Result {
     const special = this.getSpecialCase(word, tag, stress, ctx);
     if (special[0] !== null) return special;
+    const fix = this.fixed(word);
+    if (fix !== null) return [applyStress(fix, stress), 4];
+    const written = word;
     const wl = word.toLowerCase();
     if (word.length > 1 && isAlpha(word.replaceAll("'", "")) && word !== wl && (tag !== "NNP" || word.length > 7) &&
         this.gold(word) === undefined && this.silver(word) === undefined &&
@@ -339,14 +405,58 @@ class Lexicon {
          [this.stemS, this.stemEd, this.stemIng].some((fn) => fn.call(this, wl, tag, stress, ctx)[0]))) {
       word = wl;
     }
+    if (word.length > 3 && word === word.toUpperCase() && this.gold(word) === undefined && this.gold(wl) === undefined && this.silver(wl) === undefined) {
+      const name = this.names?.find(wl)[0]; // IKEA, ASUS: a name in capitals that only CMUdict knows is said, not spelled ("HTTPS" is not "http" + s)
+      if (name !== undefined) return [applyStress(name, stress), 2];
+    }
     if (this.isKnown(word)) return this.lookup(word, tag, stress, ctx);
     if (word.endsWith("s'") && this.isKnown(word.slice(0, -2) + "'s")) return this.lookup(word.slice(0, -2) + "'s", tag, stress, ctx);
     if (word.endsWith("'") && this.isKnown(word.slice(0, -1))) return this.lookup(word.slice(0, -1), tag, stress, ctx);
-    for (const [fn, st] of [[this.stemS, stress], [this.stemEd, stress], [this.stemIng, stress ?? 0.5]] as const) {
-      const r = fn.call(this, word, tag, st, ctx);
-      if (r[0] !== null) return r;
+    if (this.names) {
+      // A possessive is its owner and the ending, however the owner is said: "Beth's", "IKEA's", "NGO's", "the characters'".
+      const owner = /^(.+?)(?:'s|(?<=s)')$/.exec(written)?.[1];
+      const [ps, rating] = owner ? this.getWord(owner, tag, stress, ctx) : [null, null];
+      if (ps !== null) return [written.endsWith("'s") ? this.s(ps) : ps, rating];
     }
-    return [null, null];
+    let stemmed: Result = [null, null];
+    let plural = false; // the rule for a final s answered
+    for (const [fn, st] of [[this.stemS, stress], [this.stemEd, stress], [this.stemIng, stress ?? 0.5]] as const) {
+      stemmed = fn.call(this, word, tag, st, ctx);
+      if (stemmed[0] !== null) {
+        plural = fn === this.stemS;
+        break;
+      }
+    }
+    if (this.names && stemmed[0] !== null) stemmed = [voiced(word, stemmed[0]), stemmed[1]];
+    // An acronym with an ending ("LEDs", "NGOs") is its letters and the ending: CMUdict has "ngos" as a word.
+    if (stemmed[0] !== null && /^\p{Lu}{2,}\p{Ll}/u.test(word)) return stemmed;
+    // In small letters a word that ends in s is the plural or verb form it looks like, and CMUdict has slips of
+    // its own there ("venues" without its y, "reiterates" without its t). A capital may be a name ("Los",
+    // "Torres"), and a short word something else: the "res" of "hi-res" is not "re" + s.
+    if (plural && written === wl && wl.length > 4) return stemmed;
+    // A word the main dictionaries lack, such as a name, is said as CMUdict has it. A stem rule's answer
+    // stands only where CMUdict agrees on the consonants: "Los" is not "lo" + s, "Angeles" not "angel" + es.
+    // The plural or possessive of a hand-corrected name is that name and the ending: "Imogen's", "fajitas".
+    const owner = /^(.+?)(?:'s|s'|s)$/.exec(word)?.[1];
+    if (stemmed[0] !== null && owner && this.fixed(owner) !== null) return stemmed;
+    const named = this.named(word.toLowerCase());
+    if (named.length && (stemmed[0] === null || !named.some((ps) => skeleton(ps) === skeleton(stemmed[0]!)))) return [applyStress(named[0], stress), 2];
+    return stemmed;
+  }
+
+  /** CMUdict's pronunciations of a word (lower case); of a plural or possessive it lacks, those of the word before the s. */
+  named(word: string): string[] {
+    if (!this.names || !/^[a-z]+(?:'[a-z]+)*'?$/.test(word)) return [];
+    const found = this.names.find(word);
+    if (found.length) return found.map((ps) => voiced(word, ps));
+    const owner = /^(.+?)(?:'s|s'|s)$/.exec(word)?.[1];
+    return owner && owner.length > 2 ? this.names.find(owner).map((ps) => voiced(word, this.s(ps)!)) : [];
+  }
+
+  /** Is the word (lower case) an ordinary one: in the main dictionaries, or an -s, -ed, -ing form of one that is? Not a short one: "AWS" is not "aw" + s. */
+  plain(word: string): boolean {
+    return this.gold(word) !== undefined || this.silver(word) !== undefined ||
+      (word.length > 4 && [this.stemS, this.stemEd, this.stemIng].some((fn) => fn.call(this, word, null, null, null)[0] !== null));
   }
 
   static isCurrency(word: string): boolean {
@@ -366,8 +476,10 @@ class Lexicon {
     }
     const extendNum = (num: string, first = true, escape = false) => {
       const splits = (escape ? num : cardinal(parseInt(num, 10))).split(/[^a-z]+/);
+      // British speech keeps the "and" of a number: "two thousand and nine", "a hundred and five".
+      const and = numFlags.includes("&") || (this.british && this.names !== null);
       splits.forEach((w, i) => {
-        if (w !== "and" || numFlags.includes("&")) {
+        if (w !== "and" || and) {
           if (first && i === 0 && splits.length > 1 && w === "one" && numFlags.includes("a")) result.push(["ə", 4]);
           else push(this.lookup(w, null, w === "point" ? -2 : null, null));
         } else if (w === "and" && numFlags.includes("n") && result.length) {
@@ -417,7 +529,8 @@ class Lexicon {
       pairs.forEach(([num, unit], i) => {
         if (i > 0) push(this.lookup("and", null, null, null));
         extendNum(String(num), i === 0);
-        push(Math.abs(num) !== 1 && unit !== "pence" ? this.stemS(unit + "s", null, null, null) : this.lookup(unit, null, null, null));
+        const plural = Math.abs(num) !== 1 && unit !== "pence" && !(numFlags.includes("1") && pairs.length === 1);
+        push(plural ? this.stemS(unit + "s", null, null, null) : this.lookup(unit, null, null, null));
       });
     } else {
       let text: string;
@@ -440,11 +553,11 @@ class Lexicon {
     return [ps, rating];
   }
 
-  appendCurrency(ps: string, currency: string | null): string {
+  appendCurrency(ps: string, currency: string | null, singular = false): string {
     if (!currency) return ps;
     const unit = CURRENCIES.get(currency);
-    const plural = unit ? this.stemS(unit[0] + "s", null, null, null)[0] : null;
-    return plural ? `${ps} ${plural}` : ps;
+    const name = !unit ? null : singular ? this.lookup(unit[0], null, null, null)[0] : this.stemS(unit[0] + "s", null, null, null)[0];
+    return name ? `${ps} ${name}` : ps;
   }
 
   static isNumber(word: string, isHead: boolean): boolean {
@@ -461,8 +574,9 @@ class Lexicon {
   call(tk: MToken, ctx: Context): Result {
     const word = (tk.alias ?? tk.text).replace(/[‘’]/g, "'").normalize("NFKC");
     const stress = isLower(word) ? null : isUpper(word) ? 2 : 0.5;
+    if (tk.reading) return [applyStress(applyStress(tk.reading.phonemes, stress), tk.stress), 4];
     const [ps, rating] = this.getWord(word, tk.tag, stress, ctx);
-    if (ps !== null) return [applyStress(this.appendCurrency(ps, tk.currency), tk.stress), rating];
+    if (ps !== null) return [applyStress(this.appendCurrency(ps, tk.currency, tk.numFlags.includes("1")), tk.stress), rating];
     if (Lexicon.isNumber(word, tk.isHead)) {
       const [nps, nrating] = this.getNumber(word, tk.currency, tk.isHead, tk.numFlags);
       return [applyStress(nps, tk.stress), nrating];
@@ -548,7 +662,7 @@ function splitChunk(chunk: string): string[] {
   return [...prefixes, ...middle, ...suffixes.reverse()];
 }
 
-function tokenize(text: string): { text: string; whitespace: string }[] {
+export function tokenize(text: string): { text: string; whitespace: string }[] {
   const out: { text: string; whitespace: string }[] = [];
   for (const chunk of text.split(" ").filter(Boolean)) {
     for (const t of splitChunk(chunk)) out.push({ text: t, whitespace: "" });
@@ -585,15 +699,7 @@ function tokenize(text: string): { text: string; whitespace: string }[] {
 //   that                         IN after verbs of saying/knowing; WDT after   ðæt vs ðˈæt
 //                                a noun-like word; else DT
 //   used                         VBD before "to" unless after be/have          jˈust vs jˈuzd
-//   read, wound                  VB after to/modal/determiner or first in      ɹˈid vs ɹˈɛd
-//                                the sentence, else VBD
-//   heteronym (dict entry)       VB after to/modal/subject pronoun/please or   the VERB/NOUN/ADJ entries
-//                                first in the sentence; NN (JJ if it has one
-//                                and a word follows) after a determiner,
-//                                preposition or possessive; JJ after be; JJR
-//                                for -er; after a noun-like word: VBP after a
-//                                plural before a preposition or determiner,
-//                                NN before punctuation; else none
+//   word with two readings       left to heteronyms.ts (see `core`)            the VERB/NOUN/ADJ entries
 //   word in -ed / -ing / -s      VBD / VBG / VBZ; JJ / NN / NNS after a        stem lookups of heteronyms
 //                                determiner or preposition
 //   ALL-CAPS word                NNP unless a function word (NOT, THE, ...)    acronyms spelled out
@@ -626,6 +732,37 @@ const PUNCT_TAG_OF = new Map(Object.entries({
 }));
 
 const isWord = (t: string | undefined) => t !== undefined && /[\p{L}0-9]/u.test(t);
+// Titles written with a full stop that the tokenizer does not already keep whole.
+const RANKS = new Set("Col Lt Sgt Cpl Pvt Maj Adm Cmdr Capt Supt Det Insp Hon Fr Br".split(" "));
+// What the tokenizer keeps whole with its full stop and a sentence can still end with: a single letter, which
+// could be an initial ("J. K. Rowling"), "4K.", "U.S.", "a.m.", "Inc.". Titles ("Dr."), "e.g." and "v." are not among them.
+const CAN_END = /^(?:\d*\p{Lu}|[a-uw-z]|(?:\p{Lu}\.){1,3}\p{Lu}|[ap]\.m|Inc|Ltd|Co|Corp|Bros)\.$/u;
+// After a time these go on with it: "9 a.m. Monday", "9 a.m. Eastern", "at 9 a.m. Christmas morning".
+const AFTER_TIME = new Set(("Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May June July August September " +
+  "October November December Eastern Central Mountain Pacific Atlantic Standard Daylight Local Summer Winter Coordinated Universal Christmas " +
+  "Easter Thanksgiving Halloween Mass").split(" "));
+
+/**
+ * "We need a plan B. Then we leave.", "He moved to the U.S. It was 1998.": at the end of the text, and before
+ * a word that opens a sentence, such a full stop is the sentence's too. After a time, so does any word with a
+ * capital that a small word follows ("Doors open at 7 p.m. Admission is free."), unless it belongs to the time
+ * ("9 a.m. Monday", "9 a.m. Tokyo time", "the 9 a.m. News is on"). "At 6 a.m. Maria gets up." is one sentence.
+ */
+function splitFinalStops(tokens: { text: string; whitespace: string }[]): { text: string; whitespace: string }[] {
+  const lower = (j: number) => (tokens[j]?.text ?? "").toLowerCase();
+  const opensSentence = (j: number) => j === 0 || /^[.!?…]$/.test(tokens[j - 1].text);
+  return tokens.flatMap((t, i) => {
+    const next = tokens[i + 1]?.text;
+    if (!CAN_END.test(t.text) || (!t.whitespace && next !== undefined)) return [t];
+    if (next !== undefined && /^[ap]\.m\.$/.test(t.text)) {
+      const follows = tokens[i + 2]?.text ?? "";
+      const opens = OPENERS.has(next) || (/^\p{Lu}\p{Ll}/u.test(next) && !AFTER_TIME.has(next) && /^(?:,|['’]?\p{Ll})/u.test(follows) && follows !== "time" && !DETERMINERS.has(lower(i - 2)));
+      const lead = [i - 2, i - 3].some((j) => j >= 0 && opensSentence(j) && PREPOSITIONS.has(lower(j)));
+      if (!opens || lead) return [t];
+    } else if (next !== undefined && !OPENERS.has(next) && !(/^\p{Ll}\.$/u.test(t.text) && /^\p{Lu}/u.test(next))) return [t]; // a small letter is no initial
+    return [{ text: t.text.slice(0, -1), whitespace: "" }, { text: ".", whitespace: t.whitespace }];
+  });
+}
 
 // A word that could be a noun, judged from closed word classes and endings only.
 function isNounish(w: string): boolean {
@@ -633,9 +770,35 @@ function isNounish(w: string): boolean {
     !/(ed|ly)$/.test(w);
 }
 
-function tagWords(tokens: { text: string; whitespace: string }[], lex: Lexicon): string[] {
+function tagWords(tokens: { text: string; whitespace: string }[], lex: Lexicon, headline?: Set<number>): string[] {
   const lower = tokens.map((t) => t.text.toLowerCase());
   const sentenceStart = (i: number) => i === 0 || /^[.!?…:"“”'‘’(]+$/.test(tokens[i - 1].text);
+  // An ordinary word in capitals is shouted ("It WORKS!") or part of a line set in capitals ("FREE SHIPPING ON
+  // ALL ORDERS"), not an acronym to spell. A word the dictionary also lists as an acronym (US, IT, WHO) is
+  // read as the word only inside such a line. `headline` collects the words of those lines: they are read
+  // without the extra stress a single shouted word gets.
+  const capital = (i: number) => tokens[i] !== undefined && /\p{Lu}/u.test(tokens[i].text) && isUpper(tokens[i].text) && /^[\p{L}']+$/u.test(tokens[i].text);
+  const listedAcronym = (i: number) => {
+    const e = Object.hasOwn(lex.golds, tokens[i].text) ? lex.golds[tokens[i].text] : undefined;
+    return e !== undefined && typeof e !== "string" && e.NOUN === null;
+  };
+  const ordinary = tokens.map((t, i) => capital(i) && (t.text.length > 1 || t.text === "I" || t.text === "A") && lex.plain(lower[i]));
+  const inCapsLine = tokens.map((_, i) => {
+    if (!headline || !ordinary[i]) return false;
+    const neighbour = (step: number) => {
+      const j = i + step;
+      return ordinary[j] && tokens[j].text.length > 1 && !listedAcronym(j) && (step < 0 ? tokens[j].whitespace !== "" : tokens[i].whitespace !== "");
+    };
+    if (neighbour(-1) || neighbour(1)) return true;
+    // a whole sentence in capitals: "WHO IS HE?"
+    let from = i, to = i;
+    while (from > 0 && !/^[.!?…]+$/.test(tokens[from - 1].text)) from--;
+    while (to + 1 < tokens.length && !/^[.!?…]+$/.test(tokens[to + 1].text)) to++;
+    const words = tokens.slice(from, to + 1).map((_, k) => from + k).filter((k) => isWord(tokens[k].text));
+    return words.length > 1 && words.every((k) => ordinary[k]);
+  });
+  inCapsLine.forEach((yes, i) => yes && headline!.add(i));
+  const shouted = (i: number) => headline !== undefined && ordinary[i] && (inCapsLine[i] || !listedAcronym(i));
   const isDict = (w: string) => {
     const e = lex.gold(w);
     return e !== undefined && typeof e !== "string" && !Object.hasOwn(e, "None");
@@ -646,7 +809,7 @@ function tagWords(tokens: { text: string; whitespace: string }[], lex: Lexicon):
     while (p >= 0 && ADVERBS.has(lower[p])) p--;
     const prev = lower[p] ?? "";
     const atStart = sentenceStart(p + 1);
-    const nextIsWord = isWord(next) || (next === "-" && isWord(lower[i + 2]));
+    const nextIsWord = isWord(next) || ((next === "-" || next === "#" || CURRENCIES.has(next)) && isWord(lower[i + 2]));
     const glued = i > 0 && !tokens[i - 1].whitespace;
     const gluedNext = !whitespace && i + 1 < tokens.length;
     const entry = lex.gold(w);
@@ -661,13 +824,19 @@ function tagWords(tokens: { text: string; whitespace: string }[], lex: Lexicon):
       }
       if (text === "-" && glued && gluedNext) return "HYPH";
       if (text === "#") return gluedNext ? "$" : "NN";
-      if (text === "." && glued && gluedNext === false && /^\p{Lu}\p{Ll}{0,2}$/u.test(tokens[i - 1].text) && /^[\p{Lu}0-9]/u.test(tokens[i + 1]?.text ?? "")) return "NNP";
+      // "No. 9" and "Lt. Col. Harris": the stop belongs to the abbreviation. After any other word it ends the sentence.
+      if (text === "." && glued && gluedNext === false) {
+        const before = tokens[i - 1].text, after = tokens[i + 1]?.text ?? "";
+        if ((before === "No" && /^[0-9]/.test(after)) || (RANKS.has(before) && /^\p{Lu}/u.test(after))) return "NNP";
+      }
       if (/^\.\.+$/.test(text)) return ":";
       return PUNCT_TAG_OF.get(text) ?? "";
     }
     if (/@.*\.(com|org|net|edu|gov)$/.test(text) && URL.test(text)) return "ADD";
     if (/[0-9]/.test(text) || NUMBER_WORDS.has(w)) return "CD";
-    if (text.length > 1 && isUpper(text) && /\p{Lu}/u.test(text) && !FUNCTION_WORDS.some((s) => s.has(w))) return "NNP";
+    if (text.length > 1 && isUpper(text) && /\p{Lu}/u.test(text) && !FUNCTION_WORDS.some((s) => s.has(w)) && !shouted(i)) return "NNP";
+    // "Option A is cheaper", "from A to Z": a capital A inside a sentence, before a word no article stands before
+    if (text === "A" && headline && !sentenceStart(i) && !inCapsLine[i] && (BE.has(next) || HAVE.has(next) || PREPOSITIONS.has(next) || /^(?:and|or|but|to|than)$/.test(next))) return "NN";
     if (w === "a") return nextIsWord ? "DT" : "NN";
     if (w === "am") return /[0-9]/.test(lower[i - 1] ?? "") ? "NN" : "VBP";
     if (text === "I") return "PRP";
@@ -684,18 +853,7 @@ function tagWords(tokens: { text: string; whitespace: string }[], lex: Lexicon):
       return !nextIsWord || atStart || PREPOSITIONS.has(prev) || !isNounish(prev) ? "DT" : "WDT";
     }
     if (w === "used") return next === "to" && !BE.has(prev) && !HAVE.has(prev) ? "VBD" : "VBN";
-    if (w === "read" || w === "wound" || w === "reread") return MODALS.has(prev) || prev === "to" || DETERMINERS.has(prev) || atStart ? "VB" : "VBD";
-    if (isDict(w)) {
-      const hasAdj = Object.hasOwn(entry as object, "ADJ");
-      if (prev === "to" || prev === "please" || MODALS.has(prev) || SUBJECTS.has(prev)) return "VB";
-      if (atStart && next !== undefined && !/^[.,;:!?]$/.test(next) && ![BE, MODALS, HAVE, PHRASE_END].some((s) => s.has(next))) return "VB";
-      if (DETERMINERS.has(prev) || PREPOSITIONS.has(prev) || prev.endsWith("'s")) return hasAdj && nextIsWord && !PREPOSITIONS.has(next) && !PHRASE_END.has(next) ? "JJ" : "NN";
-      if (BE.has(prev)) return hasAdj ? "JJ" : "";
-      if (/..er$/.test(w)) return "JJR";
-      if (isNounish(prev) && /[^s]s$/.test(prev) && (PREPOSITIONS.has(next) || DETERMINERS.has(next))) return "VBP";
-      if (!nextIsWord && isNounish(prev)) return "NN";
-      return "";
-    }
+    if (isDict(w)) return UNDECIDED; // said one way as a verb and another way otherwise: the chooser decides
     if (/^\p{Lu}/u.test(text) && !isUpper(text)) {
       return !sentenceStart(i) || (lex.gold(text) === undefined && lex.silver(text) === undefined) ? "NNP" : "";
     }
@@ -727,7 +885,7 @@ function restoreTies(ps: string): string {
 // and puts the marks back; espeak-ng alone would drop them.
 const MARKS = /(\s*(?:[;:!?¡¿—…"«»“”(){}[\]]|(?<![0-9])[.,]|[.,](?![0-9]))+\s*)+/g;
 
-async function espeak(text: string, british: boolean): Promise<string | null> {
+export async function espeak(text: string, british: boolean): Promise<string | null> {
   let out = "", last = 0;
   // Each chunk keeps its marks for espeak (they decide abbreviations such as "St.") and they are added back after.
   const chunk = async (s: string) => {
@@ -776,6 +934,9 @@ function mergeTokens(tokens: MToken[], unk?: string): MToken {
     numFlags: [...new Set(tokens.flatMap((t) => [...t.numFlags]))].sort().join(""),
     prespace: tokens[0].prespace,
     rating: ratings.includes(null) ? null : Math.min(...(ratings as number[])),
+    as: tokens.find((t) => t.as !== null)?.as ?? null,
+    reading: tokens.length === 1 ? tokens[0].reading : null,
+    parts: tokens.flatMap((t) => (t.reading ? [[t.text, t.reading] as [string, Choice]] : t.parts)),
   });
 }
 
@@ -797,6 +958,7 @@ function preprocess(input: string): { text: string; words: string[]; features: M
     else if (f === "-0.5") feature = -0.5;
     else if (f.length > 1 && f[0] === "/" && f.endsWith("/")) feature = "/" + f.slice(1).replace(/\/+$/, "");
     else if (f.length > 1 && f[0] === "#" && f.endsWith("#")) feature = "#" + f.slice(1).replace(/#+$/, "");
+    else if (f.length > 1 && f[0] === "=") feature = "=" + f.slice(1).trim(); // say it as these words
     if (feature !== null) features.set(words.length, feature);
     result += m[1];
     words.push(m[1]);
@@ -813,8 +975,15 @@ function retokenize(tokens: MToken[]): (MToken | MToken[])[] {
   const words: (MToken | MToken[])[] = [];
   let currency: string | null = null;
   tokens.forEach((token, i) => {
+    // a part of "last-minute" or "lead-free" keeps the reading chosen for it
+    const parts = [...token.parts];
+    const chosen = (text: string) => {
+      if (text === token.text) return token.reading;
+      const k = parts.findIndex(([part]) => part === text);
+      return k < 0 ? null : parts.splice(k, 1)[0][1];
+    };
     const tks = token.alias === null && token.phonemes === null
-      ? [...token.text.matchAll(SUBTOKEN)].map((m) => mtoken(m[0], token.tag, "", { numFlags: token.numFlags, stress: token.stress }))
+      ? [...token.text.matchAll(SUBTOKEN)].map((m) => mtoken(m[0], token.tag, "", { numFlags: token.numFlags, stress: token.stress, reading: chosen(m[0]) }))
       : [token];
     tks[tks.length - 1].whitespace = token.whitespace;
     tks.forEach((tk, j) => {
@@ -892,13 +1061,24 @@ function resolveTokens(tokens: MToken[]): void {
 }
 
 // Map each spaCy-like token to the whitespace word (or link) of preprocess() it overlaps, as spaCy's Alignment does.
-function applyFeatures(text: string, words: string[], tokens: MToken[], features: Map<number, Feature>): void {
+function applyFeatures(text: string, words: string[], tokens: MToken[], features: Map<number, Feature>, said: Map<number, string>): void {
   const wordSpans: [number, number][] = [];
   let pos = 0;
   for (const w of words) {
     const start = text.indexOf(w, pos);
     wordSpans.push([start, start + w.length]);
     pos = start + w.length;
+  }
+  // A full stop right after a link is the sentence's, even where the tokenizer has tied it to the word ("St.").
+  const linkEnds = new Set([...features.keys()].map((k) => wordSpans[k][1]));
+  pos = 0;
+  for (let j = 0; j < tokens.length; j++) {
+    const t = tokens[j];
+    pos = text.indexOf(t.text, pos) + t.text.length;
+    if (t.text.length > 1 && t.text.endsWith(".") && linkEnds.has(pos - 1)) {
+      tokens.splice(j, 1, { ...t, text: t.text.slice(0, -1), whitespace: "" }, mtoken(".", ".", t.whitespace));
+      pos--;
+    }
   }
   const tokenSpans: [number, number][] = [];
   pos = 0;
@@ -916,35 +1096,112 @@ function applyFeatures(text: string, words: string[], tokens: MToken[], features
         tk.isHead = i === 0;
         tk.phonemes = i === 0 ? v.replace(/^\/+/, "") : "";
         tk.rating = 5;
+        if (i === 0) tk.as = said.get(k) ?? null;
       } else if (v.startsWith("#")) tk.numFlags = v.replace(/^#+/, "");
     });
   }
 }
 
 const UNK = "❓";
+const UNDECIDED = "?";
 const PUNCT_ONLY = /^[;:,.!?—…"“”()\s]*$/;
 
-export async function createG2P(opts: { british?: boolean; dataDir: string }): Promise<G2P> {
+/**
+ * `faithful` leaves out what this module adds to misaki's behaviour (the readings of spoken.ts, the names, the
+ * handling of capitals and full stops): what remains is the port, which the tests compare with misaki itself.
+ * Words with two readings are decided by heteronyms.ts either way.
+ */
+export async function createG2P(opts: { british?: boolean; dataDir: string; faithful?: boolean }): Promise<G2P> {
   const british = opts.british ?? false;
   const load = async (name: string) => JSON.parse(await readFile(join(opts.dataDir, `${british ? "gb" : "us"}_${name}.json`), "utf8")) as Dict;
   const [golds, silvers] = await Promise.all([load("gold"), load("silver")]);
-  const lexicon = new Lexicon(british, golds, silvers);
+  const cmudict = join(opts.dataDir, "cmudict.dict");
+  if (!opts.faithful && !existsSync(cmudict)) throw new Error(`${cmudict} is missing: run "node scripts/setup.ts" again (this version reads names from one more dictionary, a 4 MB download)`);
+  const lexicon = new Lexicon(british, golds, silvers, opts.faithful ? null : new Names(cmudict, british));
+  const chooser = new Chooser(JSON.parse(await readFile(join(ASSETS, "heteronyms.json"), "utf8")), british);
+  // A word with two readings: one of the chooser's own spellings, or a dictionary word that is said one way as a
+  // verb (or noun, or adjective) and another way otherwise, which the tagger left undecided.
+  const KEYS: Record<string, [string, string]> = { VERB: ["verb", "VB"], NOUN: ["noun", "NN"], ADJ: ["adjective", "JJ"] };
+  const choose = (tokens: MToken[], texts: string[], i: number): void => {
+    const tk = tokens[i];
+    tk.reading = chooser.reading(texts, i);
+    if (tk.tag !== UNDECIDED) return;
+    tk.tag = "";
+    if (tk.reading) return;
+    const entry = lexicon.gold(tk.text.toLowerCase()) as Record<string, string | null>;
+    const key = Object.keys(KEYS).find((k) => entry[k]);
+    if (!key || !entry.DEFAULT || entry.DEFAULT === entry[key]) return;
+    const [name, tag] = KEYS[key];
+    const yes = chooser.keyed(texts, i, key);
+    tk.tag = yes ? tag : "";
+    const [is, otherIs] = yes ? [name, `not the ${name}`] : [`not the ${name}`, name];
+    tk.reading = { phonemes: entry[yes ? key : "DEFAULT"]!, is, other: entry[yes ? "DEFAULT" : key]!, otherIs };
+  };
 
   const fallback = async (tk: MToken): Promise<Result> => {
+    if (!opts.faithful && /^[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]+$/u.test(tk.text)) return ["", 3]; // an emoji is not read out
     const ps = await espeak(tk.text, british);
     return ps === null ? [null, null] : [ps, 1];
   };
 
+  // Text that is not read as written (12:05, 5 km, pages 3-7) gets the words to say from spoken.ts, as a
+  // [text](=words) link; a link that is already in the text is left alone.
+  const withReadings = (text: string): string => {
+    const links = [...text.matchAll(LINK)].map((m): [number, number] => [m.index, m.index + m[0].length]);
+    let out = "", last = 0;
+    for (const { start, end, say } of readings(text, british)) {
+      const span = text.slice(start, end);
+      if (start < last || end <= start || /[\s[\]]/.test(span) || /[()[\]]/.test(say) || !say.trim() || links.some(([a, b]) => start < b && end > a)) continue;
+      out += `${text.slice(last, start)}[${span}](=${say.trim()})`;
+      last = end;
+    }
+    return out + text.slice(last);
+  };
+
   const g2p = async (input: string): Promise<G2PToken[]> => {
-    const { text, words, features } = preprocess(input.replace(/\s+/g, " ").trim());
-    const raw = tokenize(text);
-    const tags = tagWords(raw, lexicon);
-    let tokens = raw.map((t, i) => mtoken(t.text, tags[i], t.whitespace));
-    if (features.size) applyFeatures(text, words, tokens, features);
+    const text = input.replace(/\s+/g, " ").trim();
+    return core(opts.faithful ? text : withReadings(text));
+  };
+
+  const core = async (input: string): Promise<G2PToken[]> => {
+    const { text, words, features } = preprocess(input);
+    // [text](=words): the phonemes of the words, on the text's token.
+    const said = new Map<number, string>();
+    for (const [k, v] of features) {
+      if (typeof v !== "string" || !v.startsWith("=")) continue;
+      const say = v.slice(1).replace(LINK, "$1");
+      said.set(k, say);
+      features.set(k, "/" + (await core(say)).map((t) => t.phonemes + t.whitespace).join("").trim());
+    }
+    const raw = opts.faithful ? tokenize(text) : splitFinalStops(tokenize(text));
+    const headline = new Set<number>();
+    const tags = tagWords(raw, lexicon, opts.faithful ? undefined : headline);
+    let tokens = raw.map((t, i) => mtoken(t.text, tags[i], t.whitespace, headline.has(i) ? { alias: t.text.toLowerCase() } : undefined));
+    const texts = raw.map((t) => t.text);
+    tokens.forEach((_, i) => choose(tokens, texts, i));
+    if (features.size) applyFeatures(text, words, tokens, features, said);
+    // names of several words whose parts are said differently on their own ("Des Moines")
+    for (let i = 0; lexicon.phrases.size && i < tokens.length; i++) {
+      for (const n of [3, 2]) {
+        const span = tokens.slice(i, i + n);
+        const ps = span.length === n && span.every((t, k) => t.phonemes === null && (k === n - 1 || t.whitespace === " ")) ? lexicon.phrases.get(span.map((t) => t.text.toLowerCase()).join(" ")) : undefined;
+        if (!ps) continue;
+        span.forEach((t, k) => ([t.phonemes, t.rating] = [ps[k], 4]));
+        i += n - 1;
+        break;
+      }
+    }
     tokens = tokens.reduce<MToken[]>((out, tk) => {
       out.push(out.length && !tk.isHead ? mergeTokens([out.pop()!, tk], UNK) : tk);
       return out;
     }, []);
+    // "a $5 fee", "an $8 ticket": after the article the amount describes the next word, so the unit is singular
+    if (!opts.faithful) tokens.forEach((tk, i) => {
+      if (!/^an?$/i.test(tk.text) || !CURRENCIES.has(tokens[i + 1]?.text ?? "")) return;
+      let last = i + 2;
+      while (tokens[last + 1]?.tag === "CD") last++;
+      if (tokens[last]?.tag === "CD" && tokens[last].whitespace && isWord(tokens[last + 1]?.text ?? "")) tokens[last].numFlags += "1";
+    });
     const groups = retokenize(tokens);
 
     let ctx: Context = { futureVowel: null, futureTo: false };
@@ -1003,7 +1260,8 @@ export async function createG2P(opts: { british?: boolean; dataDir: string }): P
       const tk = Array.isArray(w) ? mergeTokens(w, UNK) : w;
       const phonemes = (tk.phonemes ?? "").replaceAll("ɾ", "T").replaceAll("ʔ", "t");
       const punctuation = !/[\p{L}\p{N}]/u.test(tk.text) && PUNCT_ONLY.test(phonemes);
-      return { text: tk.text, phonemes, whitespace: tk.whitespace, rating: punctuation ? null : tk.rating };
+      const chosen = tk.reading && tk.rating === 4 ? { chosen: { is: tk.reading.is, other: tk.reading.other.replaceAll("ɾ", "T").replaceAll("ʔ", "t"), otherIs: tk.reading.otherIs } } : {};
+      return { text: tk.text, phonemes, whitespace: tk.whitespace, rating: punctuation ? null : tk.rating, ...(tk.as === null ? {} : { as: tk.as }), ...chosen };
     });
   };
   return Object.assign(g2p, { british });

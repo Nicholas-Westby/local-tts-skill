@@ -11,6 +11,8 @@
 //   --voice SPEC         a voice, a blend "a*0.7+b*0.3", or "timbre=VOICE;pitch=N;range=N;pace=N;fall=N"
 //   --speed 1.0          speaking-rate multiplier
 //   --gap 0.3            silence between segments without a {pause:x} of their own
+//   --paragraph-gap 1.0  silence between paragraphs (a blank line in the script); default: 1.75 times the pause
+//                        the clip makes after a sentence (0.7 to 2 s)
 //   --split-sentences    make every sentence a segment, so --gap applies between sentences
 //   --duration 32        pad the end with silence to this many seconds (the length of a video)
 //   --no-master          skip mastering (high-pass, light compression, loudness, peak limit)
@@ -26,10 +28,9 @@ import { join } from "node:path";
 import { concat, round, silence } from "./lib/audio.ts";
 import { readArgs } from "./lib/cli.ts";
 import { Kokoro, type Precision, SAMPLE_RATE } from "./lib/kokoro.ts";
-import { parse } from "./lib/markup.ts";
 import { ASSETS } from "./lib/paths.ts";
 import { PERSONAS, TARGETS, targetSpec } from "./lib/personas.ts";
-import { produce, writeClip } from "./lib/render.ts";
+import { produce, readScript, scriptTokens, writeClip } from "./lib/render.ts";
 
 const { values: args } = readArgs(import.meta.url, {
   allowNegative: true,
@@ -41,6 +42,7 @@ const { values: args } = readArgs(import.meta.url, {
     voice: { type: "string" },
     speed: { type: "string" },
     gap: { type: "string" },
+    "paragraph-gap": { type: "string" },
     duration: { type: "string" },
     "split-sentences": { type: "boolean" },
     master: { type: "boolean" },
@@ -87,7 +89,7 @@ try {
   const out = args.out ?? "";
   if (!args.phonemes && !out.endsWith(".wav")) fail("--out FILE.wav is required");
   // A persona is a preset by name, or the settings of an earlier clip (its .json): a voice tune.ts found, used again.
-  let preset: { voice: string; gap?: number; splitSentences?: boolean; speed?: number } | undefined;
+  let preset: { voice: string; gap?: number; paragraphGap?: number; splitSentences?: boolean; speed?: number } | undefined;
   let madeFor: Record<string, string> = {};
   if (args.persona !== undefined && PERSONAS[args.persona]) {
     preset = PERSONAS[args.persona];
@@ -95,7 +97,7 @@ try {
   } else if (args.persona?.endsWith(".json") && existsSync(args.persona)) {
     const clip = JSON.parse(readFileSync(args.persona, "utf8"));
     if (typeof clip.voice !== "string") fail(`${args.persona} is not the .json that say.ts or tune.ts writes next to a clip`);
-    preset = { voice: clip.voice, gap: clip.gap, splitSentences: clip.split_sentences, speed: clip.speed };
+    preset = { voice: clip.voice, gap: clip.gap, paragraphGap: clip.paragraph_gap, splitSentences: clip.split_sentences, speed: clip.speed };
     madeFor = clip.targets ? { targets: clip.targets } : clip.persona ? { persona: clip.persona } : {};
   } else if (args.persona !== undefined) fail(`unknown persona "${args.persona}"; choose from: ${Object.keys(PERSONAS).join(", ")}, or give the .json of an earlier clip`);
   const source = args.script === undefined ? args.text! : readFileSync(args.script, "utf8");
@@ -104,6 +106,7 @@ try {
     voice,
     speed: numberArg("speed") ?? preset?.speed ?? 1,
     gap: numberArg("gap") ?? preset?.gap ?? 0.3,
+    paragraphGap: numberArg("paragraph-gap") ?? (numberArg("gap") === undefined ? preset?.paragraphGap : undefined),
     splitSentences: args["split-sentences"] ?? preset?.splitSentences ?? false,
     master: args.master ?? true,
     lufs: numberArg("lufs") ?? -16,
@@ -116,10 +119,17 @@ try {
   const engine = await Kokoro.load(engineOptions);
   engine.style(voice); // an unknown voice fails here, before any synthesis
   if (args.phonemes) {
-    for (const segment of parse(source, false).segments) {
-      for (const token of await engine.phonemize(segment.text, segment.voice ?? voice)) {
-        if (token.rating !== null) console.log(`${token.text.padEnd(18)} /${token.phonemes}/${token.rating === 1 ? "   guessed: not in the dictionary" : ""}`);
-      }
+    let ended = false; // a blank line where a sentence ends, as the engine sees it: a voice that pauses after sentences pauses there
+    const tokens = await scriptTokens(engine, await readScript(engine, source, settings), voice, settings.speed);
+    for (const [i, token] of tokens.entries()) {
+      if (token.rating !== null && ended) console.log("");
+      if (token.rating !== null) ended = false;
+      if (token.ends) ended = true;
+      if (token.rating === null) continue;
+      // "4 p.m." at the end of a sentence: its full stop became the sentence's, and is shown with the word
+      const text = token.text + (/\p{L}\.\p{L}/u.test(token.text) && !token.whitespace && tokens[i + 1]?.text === "." ? "." : "");
+      const chosen = token.chosen ? `   chosen: ${token.chosen.is}; for the other reading (${token.chosen.otherIs}) write [${token.text}](/${token.chosen.other}/)` : "";
+      console.log(`${text.padEnd(18)} /${token.phonemes}/${token.as ? `   read as: ${token.as}` : ""}${chosen}${token.rating === 1 ? "   guessed: not in the dictionary" : ""}${token.rating === 2 && /^\p{Lu}/u.test(token.text) ? "   second dictionary: check a name that matters" : ""}`);
     }
     process.exit(0);
   }
@@ -155,6 +165,13 @@ try {
   }
   if (made.guessedWords.length) {
     console.log(`  not in the pronunciation dictionary, so guessed: ${made.guessedWords.join(", ")}. If one sounds wrong, spell it as [word](/phonemes/).`);
+  }
+  if (made.namedWords.length) {
+    console.log(`  names from the second dictionary, which has a few in a hundred wrong: ${made.namedWords.join(", ")}. Check the ones that matter.`);
+  }
+  if (made.chosenWords.length) {
+    console.log("  words with two readings, as chosen from the words around them. Check each against the meaning:");
+    for (const c of made.chosenWords) console.log(`    ${c.word.padEnd(12)} ${c.is} /${c.phonemes}/ in "${c.near}"${c.times > 1 ? ` and ${c.times - 1} more` : ""}; for the other reading (${c.otherIs}) write [${c.word}](/${c.other}/)`);
   }
 } catch (error) {
   fail((error as Error).message);

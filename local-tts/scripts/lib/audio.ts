@@ -94,6 +94,32 @@ export function frameRms(audio: Float32Array, sr: number, frameMs = 10): Float32
   return out;
 }
 
+/**
+ * The longest silence between two neighbouring words, in seconds, measured in the audio (40 dB under its
+ * loudest 5 ms). The model's own end of a word before a pause is late (it counts the pause as part of the
+ * word), so the search starts where that word starts.
+ */
+export function silenceBetween(audio: Float32Array, sr: number, before: TimedWord, after: TimedWord, loudest?: number): number {
+  const hop = Math.floor(sr * 0.005);
+  const from = Math.max(0, Math.floor((before.s * sr) / hop) * hop);
+  const to = Math.min(audio.length, Math.ceil(((after.s + 0.05) * sr) / hop) * hop);
+  if (to - from < hop) return 0;
+  const floor = (loudest ?? frameRms(audio, sr, 5).reduce((m, v) => Math.max(m, v), 0)) * 0.01;
+  let best = 0;
+  let run = 0;
+  for (const level of frameRms(audio.subarray(from, to), sr, 5)) {
+    run = level < floor ? run + 1 : 0;
+    best = Math.max(best, run);
+  }
+  return best * 0.005;
+}
+
+export const median = (values: number[]): number | undefined => {
+  if (!values.length) return undefined;
+  const sorted = [...values].sort((a, b) => a - b);
+  return (sorted[(sorted.length - 1) >> 1] + sorted[sorted.length >> 1]) / 2;
+};
+
 /** Remove leading and trailing silence, keeping `padMs` of the original on each side. `cut` = samples removed at the start. */
 export function trimSilence(audio: Float32Array, sr: number, thresholdDb = -42, padMs = 15): { audio: Float32Array; cut: number } {
   const rms = frameRms(audio, sr, 5);

@@ -5,14 +5,22 @@
 // delivery stays that of an ordinary read; only the pauses change. (Synthesizing each piece on its own changes
 // how it is spoken: measured, the pace of a 60-word script fell from 204 to 185 words per minute.) Where the
 // model left less than 30 ms of silence, the text on either side of that one boundary is synthesized
-// separately; `notes` in the result says when that happened.
+// separately.
+//
+// Pronunciation: such a run of segments is read as one text, once (`Kokoro.read`). Every call that speaks a
+// part of it takes that part of the reading, so a word is said the same way however the audio is made, and
+// `scriptTokens` (the listing of `say.ts --phonemes`) shows the same.
+//
+// Long scripts: the model takes about 90 words a call. The engine cuts a longer group between segments and at
+// sentence ends (kokoro.ts); `notes` says so when a single sentence was too long and had to be cut inside.
 //
 // Timeline: with {at:T} marks the script is cut into blocks and each block is placed so that its first word
 // starts at T. A block too long for its window is synthesized again at a higher speaking rate.
 import { writeFileSync } from "node:fs";
-import { type TimedWord, acousticOnsets, concat, fadeEdges, frameRms, refineWordEnds, round, silence, trimSilence, writeWav } from "./audio.ts";
-import { type Kokoro, SAMPLE_RATE } from "./kokoro.ts";
-import { EMPH, type Script, type Segment, displayText, parse, plainText, splitWords } from "./markup.ts";
+import { type TimedWord, acousticOnsets, concat, fadeEdges, frameRms, median, refineWordEnds, round, silence, silenceBetween, trimSilence, writeWav } from "./audio.ts";
+import type { G2PToken } from "./g2p.ts";
+import { type ChosenWord, type Joint, type Kokoro, type Reading, SAMPLE_RATE, partOf } from "./kokoro.ts";
+import { EMPH, type Script, type Segment, displayText, parse, plainText, splitSentences, splitWords } from "./markup.ts";
 import { type MasterReport, emphasize, highpass, master } from "./master.ts";
 
 const SR = SAMPLE_RATE;
@@ -55,7 +63,13 @@ export interface Rendered {
   segments: SegmentInfo[];
   phonemes: string[];
   guessedWords: string[];
+  namedWords: string[];
+  chosenWords: ChosenWord[];
   notes: string[];
+  /** The silence put between paragraphs, in seconds at speed 1. */
+  paragraphGap: number;
+  /** The words after which a sentence ends, by index: the engine's reading, which a full stop alone does not tell ("Dr. Lee"). */
+  sentenceEnds: number[];
   fit?: FitRow[];
 }
 export interface RenderOptions {
@@ -63,9 +77,23 @@ export interface RenderOptions {
   speed?: number;
   /** Silence between segments that have no {pause:x} of their own. */
   gap?: number;
+  /** Silence between paragraphs (a blank line in the script). Default: 1.75 times the pause this clip makes after a sentence. */
+  paragraphGap?: number;
   /** With {at:T}: the fastest rate a block may be re-synthesized at, and the silence kept before each mark. */
   maxSpeed?: number;
   minGap?: number;
+}
+
+/** One entry per word and reading, however often it occurs, with the place of the first. */
+function tally(chosen: ChosenWord[]): ChosenWord[] {
+  const seen = new Map<string, ChosenWord>();
+  for (const c of chosen) {
+    const key = `${c.word.toLowerCase()} ${c.phonemes}`;
+    const first = seen.get(key);
+    if (first) first.times += c.times;
+    else seen.set(key, { ...c });
+  }
+  return [...seen.values()];
 }
 
 interface Piece {
@@ -73,17 +101,104 @@ interface Piece {
   words: TimedWord[];
   phonemes: string;
   guessedWords: string[];
+  namedWords: string[];
+  chosenWords: ChosenWord[];
+}
+
+// Silence is looked for with the rumble taken out: some voices leave a low hum where nothing is heard, and a
+// pause measured through it comes out longer than asked.
+const cleaned = new WeakMap<Float32Array, Float32Array>();
+function clean(audio: Float32Array): Float32Array {
+  if (!cleaned.has(audio)) cleaned.set(audio, highpass(audio, SR));
+  return cleaned.get(audio)!;
+}
+
+/** A segment's text as the engine takes it: a line break at the end says that a line of the script ends here. */
+const spoken = (segment: Segment): string => segment.text + (segment.ends ? "\n" : "");
+
+/** Say so when a sentence was too long for one call of the model and had to be cut inside. */
+function noteJoints(joints: Joint[], words: TimedWord[], notes: string[]): void {
+  for (const joint of joints) {
+    if (joint.at === "paragraph" || joint.at === "sentence") continue;
+    const where = words.slice(Math.max(0, joint.word - 2), joint.word + 1).map((w) => w.w).join(" ");
+    notes.push(`a sentence longer than the model takes in one call (about 90 words) was cut after "${where}" (${joint.at === "word" ? "no punctuation there" : `at a ${joint.at}`}): the flow may break there; a full stop somewhere in that sentence avoids it`);
+  }
+}
+
+const SENTENCE_MARK = /[.!?…]["'”’)\]]*$/;
+
+/**
+ * The silence between paragraphs when none was asked for: 1.75 times the pause this clip makes after a
+ * sentence (the voice's own inside a segment, `gap` between segments), within 0.7 to 2 s. A paragraph break
+ * is then heard as one in a brisk read and in a slow one alike.
+ */
+function paragraphPause(segments: Segment[], pieces: Piece[], gap: number): number {
+  const pauses: number[] = [];
+  segments.forEach((segment, i) => {
+    const audio = clean(pieces[i].audio);
+    const { words } = pieces[i];
+    const loudest = frameRms(audio, SR, 5).reduce((m, v) => Math.max(m, v), 0);
+    for (let k = 0; k + 1 < words.length; k++) if (SENTENCE_MARK.test(words[k].w)) pauses.push(silenceBetween(audio, SR, words[k], words[k + 1], loudest));
+    if (i + 1 < segments.length && !segment.ends && !segments[i + 1].pauseBefore && SENTENCE_MARK.test(segment.text)) pauses.push(gap);
+  });
+  return Math.min(2, Math.max(0.7, round(1.75 * (median(pauses) ?? 0.6), 2)));
+}
+
+/** Runs of segments that share a voice and a speed: each run is read as one text and, where it can be, spoken in one call. */
+function groupsOf(segments: Segment[], voice: string, speed: number): Segment[][] {
+  const settings = (s: Segment) => `${s.voice ?? voice}\n${s.speed ?? speed}`;
+  const groups: Segment[][] = [];
+  for (const segment of segments) {
+    const last = groups[groups.length - 1];
+    if (last && settings(last[0]) === settings(segment)) last.push(segment);
+    else groups.push([segment]);
+  }
+  return groups;
+}
+
+/**
+ * The script as segments. For a voice that pauses between sentences (`splitSentences`) each sentence is one,
+ * and the engine says where sentences end. A group it reads with other words than the script's stays whole
+ * and keeps the model's own pauses.
+ */
+export async function readScript(engine: Kokoro, source: string, settings: { voice: string; speed?: number; splitSentences?: boolean }): Promise<Script> {
+  const script = parse(source);
+  if (!settings.splitSentences) return script;
+  const ends = new Set<string>();
+  let segment = 0;
+  for (const group of groupsOf(script.segments, settings.voice, settings.speed ?? 1)) {
+    const reading = await engine.read(group.map(spoken), group[0].voice ?? settings.voice);
+    const found = engine.sentenceEnds(reading);
+    let first = 0;
+    for (const count of reading.counts) {
+      for (let i = 0; i < count; i++) if (found?.has(first + i)) ends.add(`${segment} ${i}`);
+      first += count;
+      segment++;
+    }
+  }
+  return splitSentences(script, (s, word) => ends.has(`${s} ${word}`));
+}
+
+/** Every word of the script with its phonemes, as `render` says it with this voice and speed; `ends` marks the last token of a sentence. */
+export async function scriptTokens(engine: Kokoro, script: Script, voice: string, speed = 1): Promise<(G2PToken & { ends?: true })[]> {
+  const tokens: (G2PToken & { ends?: true })[] = [];
+  for (const group of groupsOf(script.segments, voice, speed)) {
+    const reading = await engine.read(group.map(spoken), group[0].voice ?? voice);
+    const ends = engine.sentenceEndTokens(reading);
+    reading.tokens.forEach((token, i) => tokens.push(ends.has(i) ? { ...token, ends: true } : token));
+  }
+  return tokens;
 }
 
 /** Synthesize a group in one call and cut it at the silences between its segments. */
-async function onePass(engine: Kokoro, group: Segment[], voice: string, speed: number): Promise<{ pieces: Piece[] } | { why: string; boundary?: number }> {
-  const speech = await engine.synth(group.map((s) => s.text).join(" "), voice, speed);
+async function onePass(engine: Kokoro, group: Segment[], reading: Reading, voice: string, speed: number, notes: string[]): Promise<{ pieces: Piece[] } | { why: string; boundary?: number }> {
+  const speech = await engine.synth(reading, voice, speed);
   const { audio, words } = speech;
   const counts = group.map((s) => splitWords(s.text).length);
   const expected = counts.reduce((a, b) => a + b, 0);
   if (words.length !== expected) return { why: `the model returned ${words.length} words for ${expected} in the script` };
   const hop = Math.floor(SR * 0.005);
-  const rms = frameRms(audio, SR, 5);
+  const rms = frameRms(highpass(audio, SR), SR, 5);
   const loudest = rms.reduce((m, v) => Math.max(m, v), 0);
   if (!loudest) return { why: "silent audio" };
   const quiet = Array.from(rms, (v) => v < loudest * 0.01); // 40 dB under the loudest frame
@@ -128,28 +243,36 @@ async function onePass(engine: Kokoro, group: Segment[], voice: string, speed: n
       words: words.slice(w0, w0 + counts[k]).map((w) => ({ w: w.w, s: clamp(w.s), e: clamp(w.e) })),
       phonemes: k === 0 ? speech.phonemes : "",
       guessedWords: k === 0 ? speech.guessedWords : [],
+      namedWords: k === 0 ? speech.namedWords : [],
+      chosenWords: k === 0 ? speech.chosenWords : [],
     });
     w0 += counts[k];
     if (k < cuts.length) start = Math.max(cuts[k][1] - pad, mid);
   }
+  noteJoints(speech.joints, words, notes);
   return { pieces };
 }
 
-/** One piece of audio per segment of a group that shares a voice and a speed. */
-async function synthesizePieces(engine: Kokoro, group: Segment[], voice: string, speed: number, notes: string[]): Promise<Piece[]> {
-  if (group.length === 1) return [await engine.synth(group[0].text, voice, speed)];
-  const result = await onePass(engine, group, voice, speed);
+/** One piece of audio per segment of a group that shares a voice and a speed; `reading` is the group as read. */
+async function synthesizePieces(engine: Kokoro, group: Segment[], reading: Reading, voice: string, speed: number, notes: string[]): Promise<Piece[]> {
+  const alone = async (k: number): Promise<Piece> => {
+    const speech = await engine.synth(partOf(reading, k, k + 1), voice, speed);
+    noteJoints(speech.joints, speech.words, notes);
+    return speech;
+  };
+  if (group.length === 1) return [await alone(0)];
+  const result = await onePass(engine, group, reading, voice, speed, notes);
   if ("pieces" in result) return result.pieces;
+  // No silence to cut at (onePass says where): speak the sentences in separate calls. Nothing the reader need know.
   if (result.boundary === undefined) {
-    notes.push(`separate synthesis calls for ${group.length} segments (${result.why})`);
     const pieces: Piece[] = [];
-    for (const segment of group) pieces.push(await engine.synth(segment.text, voice, speed));
+    for (let k = 0; k < group.length; k++) pieces.push(await alone(k));
     return pieces;
   }
-  notes.push(`separate synthesis calls on either side of one boundary (${result.why})`);
+  const cut = result.boundary + 1;
   return [
-    ...(await synthesizePieces(engine, group.slice(0, result.boundary + 1), voice, speed, notes)),
-    ...(await synthesizePieces(engine, group.slice(result.boundary + 1), voice, speed, notes)),
+    ...(await synthesizePieces(engine, group.slice(0, cut), partOf(reading, 0, cut), voice, speed, notes)),
+    ...(await synthesizePieces(engine, group.slice(cut), partOf(reading, cut, group.length), voice, speed, notes)),
   ];
 }
 
@@ -157,9 +280,10 @@ async function synthesizePieces(engine: Kokoro, group: Segment[], voice: string,
  * A word that follows silence starts where its sound starts. The model's own boundary is up to 80 ms late
  * there on soft consonants (s, n, m), and these are the words that cues, marks and captions lean on: the first
  * word of every piece, and words after punctuation where the model paused. Other starts are the model's.
+ * Pass audio with rumble removed.
  */
 function snapStarts(audio: Float32Array, words: TimedWord[]): void {
-  acousticOnsets(highpass(audio, SR), SR, words, 0.12).forEach((onset, i) => {
+  acousticOnsets(audio, SR, words, 0.12).forEach((onset, i) => {
     const word = words[i];
     if (onset === undefined || onset > word.s + 0.06 || onset >= word.e) return;
     if (i > 0 && !/[^\p{L}\p{N}]$/u.test(words[i - 1].w)) return;
@@ -172,7 +296,7 @@ function snapStarts(audio: Float32Array, words: TimedWord[]): void {
  * Segments joined back to back with exact gaps. Times are relative to the first sample.
  * `leadIn` is the silence before the first segment; null for a block placed by {at:T}, whose own pause is not used.
  */
-function joinPieces(segments: Segment[], pieces: Piece[], options: Required<RenderOptions>, rate: number, leadIn: number | null) {
+function joinPieces(segments: Segment[], pieces: Piece[], options: Required<RenderOptions> & { lineGap: number }, rate: number, leadIn: number | null) {
   const parts: Float32Array[] = [];
   const words: TimedWord[] = [];
   const cues: { name: string; word: number }[] = [];
@@ -184,9 +308,11 @@ function joinPieces(segments: Segment[], pieces: Piece[], options: Required<Rend
   };
   if (leadIn !== null) add(silence(leadIn, SR));
   segments.forEach((segment, i) => {
-    if (i > 0 || (leadIn !== null && segment.pauseBefore)) add(silence((segment.pauseBefore || options.gap) / rate, SR)); // pauses shrink with the rate too
-    const trimmed = trimSilence(pieces[i].audio, SR);
-    const audio = fadeEdges(trimmed.audio, SR);
+    const after = segments[i - 1]?.ends;
+    const gap = segment.pauseBefore || (after === "paragraph" ? options.paragraphGap : after === "line" ? options.lineGap : options.gap);
+    if (i > 0 || (leadIn !== null && segment.pauseBefore)) add(silence(gap / rate, SR)); // pauses shrink with the rate too
+    const trimmed = trimSilence(clean(pieces[i].audio), SR);
+    const audio = fadeEdges(pieces[i].audio.subarray(trimmed.cut, trimmed.cut + trimmed.audio.length), SR);
     const start = position / SR;
     const length = audio.length / SR;
     const first = words.length;
@@ -199,7 +325,7 @@ function joinPieces(segments: Segment[], pieces: Piece[], options: Required<Rend
     info.push({
       start,
       end: position / SR,
-      text: segment.text,
+      text: segment.text.replaceAll("\n", " "),
       speed: round((segment.speed ?? options.speed) * rate, 3),
       voice: segment.voice ?? options.voice,
       first_word: first,
@@ -211,21 +337,35 @@ function joinPieces(segments: Segment[], pieces: Piece[], options: Required<Rend
 
 /** Synthesize a parsed script. */
 export async function render(engine: Kokoro, script: Script, renderOptions: RenderOptions): Promise<Rendered> {
-  const options: Required<RenderOptions> = { speed: 1, gap: 0.3, maxSpeed: 1.3, minGap: 0.12, ...renderOptions };
-  const settings = (s: Segment) => `${s.voice ?? options.voice}\n${s.speed ?? options.speed}`;
+  const given = Object.fromEntries(Object.entries(renderOptions).filter(([, value]) => value !== undefined)) as RenderOptions;
+  const options: Required<RenderOptions> & { lineGap: number } = { speed: 1, gap: 0.3, maxSpeed: 1.3, minGap: 0.12, paragraphGap: 0, lineGap: 0, ...given };
   const notes: string[] = [];
 
   // Normal-rate audio for every segment, from as few synthesis calls as the model's own pauses allow.
   const normal = new Map<Segment, Piece>();
-  for (let i = 0; i < script.segments.length; ) {
-    let j = i + 1;
-    while (j < script.segments.length && settings(script.segments[j]) === settings(script.segments[i])) j++;
-    const group = script.segments.slice(i, j);
-    const pieces = await synthesizePieces(engine, group, group[0].voice ?? options.voice, group[0].speed ?? options.speed, notes);
-    group.forEach((segment, k) => normal.set(segment, pieces[k]));
-    i = j;
+  const read = new Map<Segment, Reading>(); // each segment as its group reads it
+  const sentenceEnds: number[] = [];
+  let before = 0; // words in the groups already read
+  for (const group of groupsOf(script.segments, options.voice, options.speed)) {
+    const voice = group[0].voice ?? options.voice;
+    const reading = await engine.read(group.map(spoken), voice);
+    const counts = group.map((segment) => splitWords(segment.text).length);
+    // a group read with other words than the script's: each of its segments ends a sentence, and no more is known
+    const ends = engine.sentenceEnds(reading) ?? new Set(counts.map((_, k) => counts.slice(0, k + 1).reduce((a, b) => a + b, 0) - 1));
+    for (const i of ends) sentenceEnds.push(before + i);
+    before += counts.reduce((a, b) => a + b, 0);
+    const pieces = await synthesizePieces(engine, group, reading, voice, group[0].speed ?? options.speed, notes);
+    group.forEach((segment, k) => {
+      normal.set(segment, pieces[k]);
+      read.set(segment, partOf(reading, k, k + 1));
+    });
   }
   const pieceList = [...normal.values()];
+  const own = paragraphPause(script.segments, pieceList, options.gap);
+  if (given.paragraphGap === undefined) options.paragraphGap = own;
+  // After a line that stands by itself (a heading, a list item): the pause this clip makes after a sentence,
+  // which `own` is 1.75 times of, and no less than between two segments.
+  options.lineGap = Math.max(options.gap, round(own / 1.75, 2));
   const out: Rendered = {
     audio: new Float32Array(0),
     words: [],
@@ -233,7 +373,11 @@ export async function render(engine: Kokoro, script: Script, renderOptions: Rend
     segments: [],
     phonemes: pieceList.map((p) => p.phonemes).filter(Boolean),
     guessedWords: [...new Set(pieceList.flatMap((p) => p.guessedWords))],
+    namedWords: [...new Set(pieceList.flatMap((p) => p.namedWords))],
+    chosenWords: tally(pieceList.flatMap((p) => p.chosenWords)),
     notes,
+    paragraphGap: options.paragraphGap,
+    sentenceEnds,
   };
   const parts: Float32Array[] = [];
   let position = 0; // samples written
@@ -271,7 +415,7 @@ export async function render(engine: Kokoro, script: Script, renderOptions: Rend
         let pieces = block.map((s) => normal.get(s)!);
         if (rate !== 1) {
           pieces = [];
-          for (const s of block) pieces.push(await engine.synth(s.text, s.voice ?? options.voice, (s.speed ?? options.speed) * rate));
+          for (const s of block) pieces.push(await engine.synth(read.get(s)!, s.voice ?? options.voice, (s.speed ?? options.speed) * rate));
         }
         joined = joinPieces(block, pieces, options, rate, null);
         const onset = joined.words[0]?.s ?? 0.015; // where the first word starts inside the block
@@ -300,7 +444,7 @@ export async function render(engine: Kokoro, script: Script, renderOptions: Rend
       append(joined, target === undefined ? undefined : { name: `at ${target}s`, word: first, t: 0, target });
       const achieved = out.words[first].s;
       out.fit.push({
-        text: block.map((s) => s.text).join(" ").slice(0, 80),
+        text: block.map((s) => s.text.replaceAll("\n", " ")).join(" ").slice(0, 80),
         target_s: target ?? null,
         start_s: achieved,
         miss_ms: target === undefined ? null : round((achieved - target) * 1000, 1),
@@ -341,7 +485,7 @@ export interface Produced extends Rendered {
  * Emphasis and mastering do not move any word in time.
  */
 export async function produce(engine: Kokoro, source: string, settings: Settings): Promise<Produced> {
-  const script = parse(source, settings.splitSentences);
+  const script = await readScript(engine, source, settings);
   if (!script.segments.length) throw new Error("the script has no text to speak");
   const started = performance.now();
   const rendered = await render(engine, script, settings);
@@ -381,6 +525,7 @@ export function writeClip(wavPath: string, made: Produced, source: string, setti
     voice: settings.voice,
     speed: settings.speed ?? 1,
     gap: settings.gap ?? 0.3,
+    ...(made.segments.length > 1 ? { paragraph_gap: made.paragraphGap } : {}),
     split_sentences: settings.splitSentences ?? false,
     ...extra,
     sample_rate: SR,
@@ -388,9 +533,12 @@ export function writeClip(wavPath: string, made: Produced, source: string, setti
     words: made.words,
     cues: made.cues,
     segments: made.segments,
+    sentence_ends: made.sentenceEnds,
     ...(made.fit ? { fit: made.fit } : {}),
     emphasized_words: made.emphasized,
     guessed_words: made.guessedWords,
+    named_words: made.namedWords,
+    chosen_readings: made.chosenWords.map((c) => ({ word: c.word, phonemes: c.phonemes, is: c.is, other: c.other, other_is: c.otherIs, near: c.near, times: c.times })),
     notes: made.notes,
     phonemes: made.phonemes,
     ...(made.mastering ? { mastering: made.mastering } : {}),

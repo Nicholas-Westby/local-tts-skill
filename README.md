@@ -26,11 +26,20 @@ renders them again and rebuilds the page, which GitHub Pages serves from `docs/`
 ## What it does
 
 - **Speech**: Kokoro-82M on ONNX Runtime. About 5 times faster than real time on four CPU threads, in 0.7 GB
-  of memory for a single line and 1.15 GB for long scripts. An 8-bit model file is twice as fast in 0.5 to
+  of memory for a single line and 1.2 to 1.4 GB for long scripts. An 8-bit model file is twice as fast in 0.5 to
   0.9 GB, but quality models rate its audio clearly lower, so it is a fallback.
 - **Direction**: eight personas, 28 English voices, four sliders (pitch, pitch range, pace, sentence
   endings), and a tuner that finds settings for a delivery you describe in numbers.
-- **Script markup**: exact pauses, emphasis, named cues, voice changes, pronunciation from phonemes.
+- **Script markup**: exact pauses, emphasis, named cues, voice changes, pronunciation from phonemes or
+  from other words.
+- **Long scripts**: a script of any length is spoken in pieces that end where a paragraph or a sentence ends,
+  with a longer pause between paragraphs; a heading or a list item (with or without a bullet) is read as a
+  sentence, with a pause after it.
+- **Pronunciation**: names from a second dictionary (CMUdict), listed after each clip with their sounds for
+  checking, and from a hand-corrected list ("Los Angeles", "Siobhan", "Mejia"); words with two readings
+  ("lives", "read", "lead", "record") chosen from the sentence, each choice listed with the link that says
+  the other one; times, dates, ranges, units, money and abbreviations read as words; text in capitals read
+  as words, not letters.
 - **Timing**: the start and end of every word, captions (SRT, VTT), cue sheets in seconds, timecode and
   frames, where any phrase is spoken (`captions.ts --find`), and `{at:12.5}` to make a passage start at a
   moment in a video.
@@ -39,7 +48,7 @@ renders them again and rebuilds the page, which GitHub Pages serves from `docs/`
 
 ## Install
 
-Needs Node 22.18 or newer, 0.5 GB of disk and up to 1.2 GB of free memory. English only.
+Needs Node 22.18 or newer, 0.5 GB of disk and up to 1.4 GB of free memory. English only.
 
 ```bash
 git clone https://github.com/Nicholas-Westby/local-tts-skill
@@ -48,6 +57,9 @@ node ~/.claude/skills/local-tts/scripts/setup.ts       # once: two npm packages 
 ```
 
 Then ask Claude for a voiceover, narration timed to a video, subtitles, or a voice in some character.
+
+To update: pull, copy the folder again, and run `setup.ts` once more (this version reads one more
+dictionary, a 4 MB download).
 
 ## Use it directly
 
@@ -63,15 +75,80 @@ Every script answers `--help`. [`local-tts/SKILL.md`](local-tts/SKILL.md) is the
 
 ## How it was tested
 
-- 25 automated tests: `npm install && npm test` (the ones that speak need `setup.ts` first).
-- The text-to-phoneme code is a port of the Python original (misaki): 99.6% of 18,051 words come out
-  identical. The pitch tracker matches Praat frame for frame on 58 clips (largest difference 0.06 Hz).
+- 61 automated tests: `npm install && npm test` (the ones that speak need `setup.ts` first).
+- The text-to-phoneme code is a port of the Python original (misaki): with the additions below switched
+  off, 99.65% of 18,051 words come out identical. The pitch tracker matches Praat frame for frame on 58
+  clips (largest difference 0.06 Hz).
+- Words with two readings: two agents wrote 300 short scripts without knowing what they were for, and a
+  third labelled the 292 such words in them. Nobody opened the scripts until the model was final. This
+  version read 95.2% of them right, the first release 87.7%, the Python original with its part-of-speech
+  tagger 92.8%. Twelve of the fourteen misses were in software tutorials, sports recaps, product explainers
+  and craft how-tos: a command on its own ("Export, and you're ready"), "a lead of six minutes". An earlier
+  test of the same kind gave 94.5%. That is why every choice is listed for Claude to check.
+- Other text: of 293 test lines that the first release read wrong or doubtfully (units, times, ranges,
+  abbreviations, capitals, full stops after short words), 225 are read right now and none is worse.
+  Addresses came later and have only their own test cases: "at 418 Maple St., Schenectady, NY 12305" (four
+  eighteen, street, the state, the code digit by digit), "Hwy.", "Ft. Worth", "40 N. Main St.", British
+  postcodes ("SE1 7AT" was "seven at") and phone numbers ("0800 111 999" was "one hundred eleven"). Over
+  the 23,810 texts of the test sets these rules changed 11 readings, all of them such phone numbers.
+- Names: CMUdict has mistakes of its own ("Imogen" with a hard g, "Marcie" with a k, "de" as "dee"). It was
+  compared with the letter-to-sound guesser on 6,782 given names, 6,000 surnames and 28,585 common words; of
+  the 646 words where the two differ in their consonants, the 115 that CMUdict has wrong are corrected by
+  hand (1.6% of the names it answers in those lists). A second pass read, vowels and stress too, the 420
+  words it answers most often in 350,000 words of test text and every word whose sounds changed since the
+  first release: 35 more corrections, and a plural or possessive now follows the main dictionary's word
+  ("venues", "Beth's"). For British voices, 950 British and Irish place names and surnames were read by the
+  first release and by this version. CMUdict is American and had made some worse than the first release's
+  guess ("Buckingham" with the "ham" of Alabama, "Banbury" with "berry", "Murray" with the vowel of "fur"):
+  rules in the conversion now turn those endings and vowels into British ones, and 136 names are in the hand
+  table, most of them wrong in the first release too ("Milngavie", "Alnwick", "Whitechapel"). A British
+  place outside that list is still a risk: of 32 Northumberland names tried afterwards, 10 were wrong
+  ("Bamburgh" as "bam-BURG"; corrected since). Rarer names from CMUdict will be wrong at a few in a hundred,
+  which is why guessed words and the names CMUdict supplies are listed after each clip.
+- Given names that no dictionary has are guessed from the spelling, and the guess is often wrong ("Jaden" as
+  "JAD-en", "Kaitlin" as "KITE-lin", "Mya" and "Khloe" spelled out as letters, "Roisin" as "ROY-sin"). The US
+  baby-name tables used here list the 1,000 commonest names of each sex for each year to 2008; of the births
+  they list from 1970 on, 5.2% carry a guessed name. The 700 commonest of those names (92% of those births)
+  were read: 321 were judged wrong and are in the hand table now. So are 97 of the 287 guessed names in a
+  list of 728 that became common after 2008 (written from memory), and 67 entries for Irish, Welsh, Scottish
+  and other given names. 664 rarer names of the tables were not read: at the same rate, about one listed
+  birth in 600 still has a name that is guessed wrong. An entry takes a name off the "guessed" list under a
+  clip, so only names whose usual pronunciation is not in doubt were entered. Of the 6,000 most frequent US
+  surnames only seven are guessed.
+- Long scripts: in a 434-word script the first release left a full second of silence in the middle of a
+  phrase. The longest there is now the model's own 0.4 s (0.54 s in any clip measured, with the slowest
+  voice), paragraph pauses are within 25 ms of what was asked, and `check.ts` warns about any silence of
+  0.6 s or more where the script has no punctuation.
+- Sentence pauses: three personas pause after every sentence. In the 600 scripts above the first release
+  would have put 23 of those pauses inside a sentence (after "Mr.", "St.", an initial, "4 p.m." before
+  "Saturday"), and subtitles broke there too. This version puts none there, agrees with the old rule on the
+  other 6,258 sentence ends, and misses two ("form an X. Slide your hook").
 - Every persona met all of its delivery targets on five renders out of five.
 - Fresh Claude agents that had only the skill folder did ten tasks with it, among them a voiceover with
   subtitles, narration fitted to moments in a video, a persona made to order, an ad of exactly 30 seconds
   and a server with 1 GB of memory. What they tripped over was fixed after each round; the last four tasks
   were held back until the skill was thought finished. 15 of 16 runs met every check on their output. The
   miss was a bug in `check.ts` (a spoken number that the recogniser wrote as "412"), fixed and run again.
+- For this version six more fresh agents each narrated a script of 170 to 330 words and made subtitles for
+  it; the last four took two and a half to three and a half minutes each. In the last five scripts the
+  chooser had 48 of its 51 choices between two readings right, and no pause fell inside a sentence. From the
+  lists printed with the clip the agents corrected the three wrong choices (a past-tense "read", "shift
+  lead" as the metal, "the families we serve live within a mile") and, in the last three scripts, every
+  guessed name whose listed sounds were wrong, three of them left wrong on purpose. What they tripped over
+  was corrected each time: pauses after "Dr." and "Dec." (the pattern that found sentences is gone), a pause
+  check that warned about a voice's own pause, "two thousand nine" from a British voice, a listing that
+  showed "p.m" without its full stop, two misleading labels, subtitle lines that split "4 | p.m.", a name or
+  a clause, a list without bullets whose lines ran together, and a link on a house number that switched off
+  the reading of the street and the state beside it. The changes after the sixth report were checked by
+  tests and renders, not by a seventh agent.
+- Subtitle lines: on the 600 scripts above at 42 characters, lines that end on a word that leads on ("the",
+  "at", "since") fell from 539 to 1, on an auxiliary or a determiner ("has", "is", "every") from 313 to 1,
+  breaks inside a name from 85 to none and after a bare number from 42 to none; breaks at a comma, colon or
+  dash rose from 2,014 to 2,589, and breaks before a word that starts a clause or a phrase ("and",
+  "because", "at") from 1,716 to 2,485, for 2.2% more lines. Those counts use the rule's own word lists. Of
+  30 changed sentences drawn at random after each of the last two changes, 25 read better both times, 4 and
+  3 the same, 1 and 2 worse; the rule cannot know that "fire notice" is one thing, and the last two fresh
+  agents each still moved five or six breaks by hand.
 - Without the skill, the same model also finished the two tasks it was given, with Python tools it found by
   itself. So the skill is not what makes such tasks possible: it made one three times faster (63 s against
   208 s) and the other slightly faster, and its output has the time of every word, a check that the audio
@@ -84,6 +161,8 @@ Every script answers `--help`. [`local-tts/SKILL.md`](local-tts/SKILL.md) is the
 - Nothing here can judge how pleasant a voice is. Listen before you publish.
 - English only. The best male voices are graded C+ by Kokoro's author; `say.ts --list` shows every grade.
 - A recogniser sometimes mishears a correct word, and respells names it has never seen.
+- A word with two readings is chosen wrong about once in twenty, and `check.ts` cannot tell: the recogniser
+  writes "lives" for both. `say.ts` lists each choice so that it can be checked against the meaning.
 
 ## Licence and credits
 
@@ -102,6 +181,14 @@ Built on:
   [spaCy](https://github.com/explosion/spaCy) (MIT). Words outside the dictionaries are sounded out by
   [eSpeak NG](https://github.com/espeak-ng/espeak-ng) (GPL-3), through
   [phonemizer.js](https://github.com/xenova/phonemizer.js) by Xenova (Apache-2.0).
+- **[CMUdict](https://github.com/cmusphinx/cmudict)**, the CMU Pronouncing Dictionary (Carnegie Mellon
+  University, BSD 2-Clause): names and other words that misaki's dictionaries lack.
+- The chooser for words with two readings was trained on
+  **[Wikipedia Homograph Data](https://github.com/google-research-datasets/WikipediaHomographData)**
+  (Gorman, Mazovetskiy and Nikolaev, 2018; Apache-2.0) and on sentences written for it. Its list of what
+  class a common word usually is was counted from public-domain books of
+  [Project Gutenberg](https://www.gutenberg.org) and sentences of [Tatoeba](https://tatoeba.org)
+  (CC BY 2.0 FR), tagged with spaCy.
 - **[Moonshine](https://github.com/moonshine-ai/moonshine)** base by Useful Sensors (MIT), as ONNX files
   from onnx-community: the recogniser behind `check.ts`. **[ONNX Runtime](https://onnxruntime.ai)** by
   Microsoft (MIT) runs both models.

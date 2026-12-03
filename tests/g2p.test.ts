@@ -54,7 +54,7 @@ test("G2P matches misaki", async () => {
   const g2ps = new Map<boolean, G2P>();
   for (const british of [false, true]) {
     const t0 = performance.now();
-    g2ps.set(british, await createG2P({ british, dataDir }));
+    g2ps.set(british, await createG2P({ british, dataDir, faithful: true }));
     console.log(`load ${british ? "gb" : "us"}: ${(performance.now() - t0).toFixed(0)} ms`);
   }
 
