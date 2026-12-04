@@ -94,6 +94,8 @@ const PER: Record<string, string> = {
 
 // The parts of dotted names that are not read as written; the last part must be one of these for a word
 // to count as a file or domain name at all, so that "end.Then" typed without a space is left alone.
+// An extension in capitals is said as the dictionary or assets/terms.json has it: "JSON" as a word, "CSV" as
+// letters. Giving it a respelling here instead ("jason") says another word.
 const DOMAINS: Record<string, string> = {
   com: "com", org: "org", net: "net", io: "IO", dev: "dev", ai: "AI", co: "co", uk: "UK", edu: "EDU", gov: "gov",
   app: "app", info: "info", tv: "TV",
@@ -101,12 +103,12 @@ const DOMAINS: Record<string, string> = {
 const DOTTED: Record<string, string> = {
   ...DOMAINS, NET: "net",
   md: "MD", txt: "text", html: "HTML", htm: "HTM", css: "CSS", js: "JS", mjs: "MJS", ts: "TS", tsx: "TSX", jsx: "JSX",
-  json: "jason", yaml: "yamel", yml: "YML", toml: "TOML", py: "PY", rb: "RB", rs: "RS", cpp: "CPP", sh: "SH",
-  sql: "SQL", csv: "CSV", pdf: "PDF", png: "PNG", jpg: "JPG", jpeg: "jay peg", gif: "gif", svg: "SVG",
-  mp3: "MP3", mp4: "MP4", wav: "wave", zip: "zip", exe: "EXE", xml: "XML", log: "log", env: "env", lock: "lock",
+  json: "JSON", jsonl: "JSONL", yaml: "YAML", yml: "YAML", toml: "TOML", py: "PY", rb: "RB", rs: "RS", cpp: "CPP", sh: "SH",
+  sql: "SQL", csv: "CSV", pdf: "PDF", png: "PNG", jpg: "JPG", jpeg: "JPEG", gif: "GIF", svg: "SVG",
+  mp3: "MP3", mp4: "MP4", wav: "WAV", zip: "zip", exe: "EXE", xml: "XML", log: "log", env: "env", lock: "lock",
   ini: "INI", docx: "DOCX", xlsx: "XLSX",
 };
-const PART: Record<string, string> = { www: "W W W", README: "read me", JSON: "jason", ...DOTTED };
+const PART: Record<string, string> = { www: "W W W", ...DOTTED };
 
 // Roman numerals: after these words a numeral is a number; after a ruler's name it is "the Eighth".
 const NUMBERED = new Set(("war chapter part phase type act scene book volume vol section article episode stage level " +
@@ -166,6 +168,8 @@ const CHEMICALS: Record<string, string> = {
   H2O: "H two O", CO2: "C O two", H2O2: "H two O two", N2O: "N two O", NO2: "N O two", SO2: "S O two",
   CH4: "C H four", NH3: "N H three", H2SO4: "H two S O four", R2D2: "R two D two", C3PO: "C three P O",
 };
+// Terms with a digit that the dictionary would cut in the wrong place: "IPv4" is not "ip" and "v4", "2FA" not "two fa".
+const CODES: Record<string, string> = { ipv4: "I P V four", ipv6: "I P V six", "2fa": "two F A" };
 const OPERATORS: Record<string, string> = {
   "<": "is less than", ">": "is greater than", "<=": "is less than or equal to", ">=": "is greater than or equal to",
   "=": "equals", "==": "equals", "!=": "is not equal to", "+": "plus",
@@ -498,6 +502,7 @@ export function readings(text: string, british: boolean): Reading[] {
     (w, i) => {
       const c = w.core;
       if (c in CHEMICALS) return span(i, CHEMICALS[c]);
+      if (c.toLowerCase() in CODES) return span(i, CODES[c.toLowerCase()]);
       let m = /^#(\d+)$/.exec(c);
       if (m) return span(i, `number ${m[1]}`);
       if (/^[A-G]#$/.test(c)) return span(i, `${c[0]} sharp`);

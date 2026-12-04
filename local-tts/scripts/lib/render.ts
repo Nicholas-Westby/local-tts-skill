@@ -64,6 +64,7 @@ export interface Rendered {
   phonemes: string[];
   guessedWords: string[];
   namedWords: string[];
+  spelledWords: string[];
   chosenWords: ChosenWord[];
   notes: string[];
   /** The silence put between paragraphs, in seconds at speed 1. */
@@ -102,6 +103,7 @@ interface Piece {
   phonemes: string;
   guessedWords: string[];
   namedWords: string[];
+  spelledWords: string[];
   chosenWords: ChosenWord[];
 }
 
@@ -244,6 +246,7 @@ async function onePass(engine: Kokoro, group: Segment[], reading: Reading, voice
       phonemes: k === 0 ? speech.phonemes : "",
       guessedWords: k === 0 ? speech.guessedWords : [],
       namedWords: k === 0 ? speech.namedWords : [],
+      spelledWords: k === 0 ? speech.spelledWords : [],
       chosenWords: k === 0 ? speech.chosenWords : [],
     });
     w0 += counts[k];
@@ -374,6 +377,7 @@ export async function render(engine: Kokoro, script: Script, renderOptions: Rend
     phonemes: pieceList.map((p) => p.phonemes).filter(Boolean),
     guessedWords: [...new Set(pieceList.flatMap((p) => p.guessedWords))],
     namedWords: [...new Set(pieceList.flatMap((p) => p.namedWords))],
+    spelledWords: [...new Set(pieceList.flatMap((p) => p.spelledWords))],
     chosenWords: tally(pieceList.flatMap((p) => p.chosenWords)),
     notes,
     paragraphGap: options.paragraphGap,
@@ -538,6 +542,7 @@ export function writeClip(wavPath: string, made: Produced, source: string, setti
     emphasized_words: made.emphasized,
     guessed_words: made.guessedWords,
     named_words: made.namedWords,
+    spelled_words: made.spelledWords,
     chosen_readings: made.chosenWords.map((c) => ({ word: c.word, phonemes: c.phonemes, is: c.is, other: c.other, other_is: c.otherIs, near: c.near, times: c.times })),
     notes: made.notes,
     phonemes: made.phonemes,

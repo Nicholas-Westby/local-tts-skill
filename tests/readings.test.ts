@@ -5,6 +5,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { toBritish } from "../local-tts/scripts/lib/cmudict.ts";
 import { createG2P, type G2P } from "../local-tts/scripts/lib/g2p.ts";
 import { ASSETS, MODELS } from "../local-tts/scripts/lib/paths.ts";
 
@@ -162,6 +163,116 @@ test("acronyms stay letters, a capital A can be the letter, an amount after an a
   assert.match(await said("It's a $3 million deal."), /mˈɪljᵊn dˈɑləɹ dˈil/);
   assert.match(await said("It costs $5 a month."), /fˈIv dˈɑləɹz/);
   assert.match(await said("He gave me a $20."), /twˈɛnti dˈɑləɹz/);
+});
+
+test("acronyms and technical terms that are said as words are said that way, however they are written", async () => {
+  // "JAY-sahn": the full second vowel is what tells it from the name Jason
+  for (const text of ["The API returns JSON.", "The API returns json.", "The API returns Json."])
+    assert.equal(await word(text, "json"), "ʤˈAsˌɑn", text);
+  assert.equal(await word("We met Jason today.", "Jason"), "ʤˈAsᵊn");
+  for (const [text, target, want] of [
+    ["Read the README first.", "README", "ɹˈidmˌi"],
+    ["Read the Readme first.", "Readme", "ɹˈidmˌi"],
+    ["The config is YAML or TOML.", "YAML", "jˈæmᵊl"],
+    ["The config is YAML or TOML.", "TOML", "tˈɑmᵊl"],
+    ["It runs on CUDA through WASM.", "CUDA", "kˈudə"],
+    ["It runs on CUDA through WASM.", "WASM", "wˈɑzəm"],
+    // part letters, part word
+    ["Put NGINX in front of it.", "NGINX", "ˈɛnʤənˌɛks"],
+    ["Sign in through LDAP.", "LDAP", "ˈɛldˌæp"],
+    ["It runs on macOS and watchOS today.", "macOS", "mˌækˌOˈɛs"],
+    ["It runs on macOS and watchOS today.", "watchOS", "wˌɑʧˌOˈɛs"],
+    ["Run mkdir first.", "mkdir", "ˌɛmkˌAdˈɪɹ"],
+    // words run together: the guess had "dat-i-time" and "sty-li-sheet"
+    ["Parse the datetime.", "datetime", "dˈAttˌIm"],
+    ["Edit the stylesheet.", "stylesheet", "stˈIlʃˌit"],
+    ["See the CHANGELOG for more.", "CHANGELOG", "ʧˈAnʤlˌɔɡ"],
+    // their plurals and possessives, and the parts of longer words
+    ["Both READMEs are short.", "READMEs", "ɹˈidmˌiz"],
+    ["The README's title is short.", "README's", "ɹˈidmˌiz"],
+    ["JSON's rules are strict.", "JSON's", "ʤˈAsˌɑnz"],
+    ["Three enums and two configs.", "enums", "ˈinˌʌmz"],
+    ["It reads GeoJSON as well.", "GeoJSON", "ʤˌiOʤˈAsˌɑn"],
+    ["Call JSON.stringify on it.", "JSON.stringify", "ʤˌAsɑnstɹˈɪŋᵻfˌI"],
+    // letters, where the dictionaries have a word: "https" is not "http" and an s
+    ["Use https everywhere.", "https", "ˌAʧtˌitˌipˌiˈɛs"],
+  ]) assert.equal(await word(text, target), want, text);
+  // "ES6" is not "ease six", "AES" not "eyes"
+  assert.match(await said("It needs ES6 and AES-256."), /ˌiˈɛs sˈɪks ænd ˌAˌiˈɛs tˈu fˈɪfti sˈɪks/);
+  // a file name is read from the same table: "dot JSON", not the name
+  assert.equal(await said("Open package.json and README.md."), "ˈOpᵊn pˈækɪʤ dˈɑt ʤˈAsˌɑn ænd ɹˈidmˌi dˈɑt ˌɛmdˈi.");
+  assert.match(await said("It reads config.yml."), /dˈɑt jˈæmᵊl\.$/);
+  // a key of the table with a capital letter matches that spelling only: NAS is storage, Nas a name
+  assert.equal(await word("Back it up to the NAS.", "NAS"), "nˈæs");
+  assert.notEqual(await word("We met Nas today.", "Nas"), "nˈæs");
+  // a British voice: the American entry in British sounds, or an entry of its own
+  for (const [text, target, want] of [
+    ["The API returns JSON.", "JSON", "ʤˈAsˌɒn"],
+    ["Read the README first.", "README", "ɹˈiːdmiː"],
+    ["Put NGINX in front of it.", "NGINX", "ˈɛnʤɪnɛks"],
+    ["Sign in with OAuth today.", "OAuth", "ˈQɔːθ"],
+    ["It runs on Kubernetes now.", "Kubernetes", "kˌuːbənˈɛtiːz"],
+  ]) assert.equal(await word(text, target, true), want, text);
+});
+
+test("a word in capitals that no dictionary has is spelled only if it is short or cannot be said", async () => {
+  const token = async (text: string, target: string) => (await tokens(text)).find((t) => t.text === target)!;
+  // five letters or more that can be said as written: the guesser says them, and they are listed as guesses
+  for (const [target, want] of [["NOVALUME", "nˈOvᵊljˌum"], ["ZYPHRA", "zˈIfɹə"], ["PYTHONPATH", "pˈIθənpˌæθ"]]) {
+    const t = await token(`Set ${target} first.`, target);
+    assert.deepEqual([t.phonemes, t.rating, t.spelled], [want, 1, undefined], target);
+  }
+  // with an ending, which the guesser would drop after capitals
+  assert.equal(await word("NOVALUME's API is open.", "NOVALUME's"), "nˈOvᵊljˌumz");
+  assert.equal(await word("Two NOVALUMEs arrived.", "NOVALUMEs"), "nˈOvᵊljˌumz");
+  // short, or impossible to say: letters. Marked where that is in doubt: a long word, or four letters that make a syllable
+  for (const [target, want, doubtful] of [
+    ["XHTML", "ˌɛksˌAʧtˌiˌɛmˈɛl", true], ["RDBMS", "ˌɑɹdˌibˌiˌɛmˈɛs", true], ["ACLU", "ˌAsˌiˌɛljˈu", true],
+    ["SMTP", "ˌɛsˌɛmtˌipˈi", false], ["AWS", "ˌAdˌʌbᵊljuˈɛs", false],
+  ] as const) {
+    const t = await token(`Use ${target} here.`, target);
+    assert.deepEqual([t.phonemes, t.rating, t.spelled ?? false], [want, 3, doubtful], target);
+  }
+  // "US" and three letters is an agency, though it could be said: letters, and marked
+  for (const target of ["USPTO", "USCIS", "USAAF"]) {
+    const t = await token(`Ask the ${target} first.`, target);
+    assert.deepEqual([t.rating, t.spelled], [3, true], target);
+    assert.match(t.phonemes, /^jˌuˌɛs/, target);
+  }
+  // what a dictionary or the terms table has is not in doubt, as letters (HTTP, HTTPS) or as a word (NASA, JSON)
+  for (const target of ["HTTP", "HTTPS", "NASA", "JSON"]) assert.equal((await token(`Use ${target} here.`, target)).spelled, undefined, target);
+  // the way to have a guessed word spelled: its letters apart. Three capital letters or more in a row are letters,
+  // an A among them is not the article and an I not the pronoun
+  assert.equal(await said("As [AFAIK](=A F A I K) it works."), "ˌæz ˈA ˈɛf ˈA ˈI kˈA ɪt wˈɜɹks.");
+  assert.match(await said("Made in the U S A today."), / jˈu ˈɛs ˈA tədˈA\.$/);
+  assert.match(await said("Vitamin A I take daily."), / ɐ ˌI tˈAk /);
+  // the port alone spells every such word, as misaki does
+  const port = await createG2P({ dataDir: MODELS, faithful: true });
+  assert.equal((await port("Set NOVALUME first."))[1].phonemes, "ˌɛnˌOvˌiˌAˌɛljˌuˌɛmˈi");
+});
+
+test("the terms table keeps its contract", async () => {
+  const terms: { us: Record<string, string>; gb: Record<string, string> } = JSON.parse(readFileSync(join(ASSETS, "terms.json"), "utf8"));
+  const names: { us: Record<string, string> } = JSON.parse(readFileSync(join(ASSETS, "names.json"), "utf8"));
+  assert.ok(Object.keys(terms.us).length >= 120);
+  for (const key of Object.keys(terms.us)) {
+    // small letters for any capitals, or all capitals for that spelling alone; one table has a word, not both
+    assert.match(key, /^(?:[a-z0-9]+|[A-Z]+)$/, key);
+    assert.ok(!(key in names.us) && !(key.toLowerCase() in names.us), `${key} is in names.json too`);
+  }
+  for (const key of Object.keys(terms.gb)) assert.ok(key in terms.us, `${key} has a British form only`);
+  for (const british of [false, true]) {
+    // every sound is one the accent's own dictionary uses, and each word has its one main stress
+    const gold: Record<string, string | Record<string, string | null>> = JSON.parse(readFileSync(join(MODELS, `${british ? "gb" : "us"}_gold.json`), "utf8"));
+    const alphabet = new Set(Object.values(gold).flatMap((e) => (typeof e === "string" ? [...e] : Object.values(e).flatMap((ps) => [...(ps ?? "")]))));
+    for (const [key, us] of Object.entries(terms.us)) {
+      const ps = british ? (terms.gb[key] ?? toBritish(us, key)) : us;
+      assert.deepEqual([...ps].filter((c) => c !== " " && !alphabet.has(c)), [], `${key} /${ps}/`);
+      for (const part of ps.split(" ")) assert.equal(part.split("ˈ").length, 2, `${key} /${ps}/`);
+      // and it is what the engine says for the word
+      assert.equal((await tokens(`Use ${key} here.`, british))[1].phonemes, ps.replaceAll("ɾ", "T"), key);
+    }
+  }
 });
 
 // Each pair is one spelling in two sentences that leave no doubt.

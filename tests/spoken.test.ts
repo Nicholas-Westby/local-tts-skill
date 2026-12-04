@@ -103,7 +103,9 @@ table("dotted names, versions and addresses", [
   ["Visit example.com or www.example.com today.", [["example.com", "example dot com"], ["www.example.com", "W W W dot example dot com"]]],
   ["Go to https://example.com/docs for more.", [["https://example.com/docs", "example dot com slash docs"]]],
   ["Read the guide at docs.python.org.", [["docs.python.org", "docs dot python dot org"]]],
-  ["Open README.md, then index.html and config.json.", [["README.md", "read me dot MD"], ["index.html", "index dot HTML"], ["config.json", "config dot jason"]]],
+  // an extension is given in capitals and read by the dictionary or the terms table: a respelling ("jason") says another word
+  ["Open README.md, then index.html and config.json.", [["README.md", "README dot MD"], ["index.html", "index dot HTML"], ["config.json", "config dot JSON"]]],
+  ["Edit docker-compose.yml, data.jsonl and clip.wav.", [["docker-compose.yml", "docker-compose dot YAML"], ["data.jsonl", "data dot JSONL"], ["clip.wav", "clip dot WAV"]]],
   ["We released v2.1.0 today.", [["v2.1.0", "version two point one point zero"]]],
   ["Download version 1.2.3-beta or 2.0.0-rc1.", [["1.2.3-beta", "one point two point three beta"], ["2.0.0-rc1", "two point zero point zero RC one"]]],
   ["The router is at 192.168.1.1.", [["192.168.1.1", "one nine two dot one six eight dot one dot one"]]],
@@ -240,6 +242,7 @@ table("symbols", [
   ["Compute 5 * 3 and 2^10.", [["*", "times"], ["2^10", "2 to the power of 10"]]],
   ["It takes ~10 minutes.", [["~10", "about 10"]]],
   ["Drink more H2O, not CO2. R2D2 agrees.", [["H2O", "H two O"], ["CO2", "C O two"], ["R2D2", "R two D two"]]],
+  ["Use IPv4 or ipv6, and turn on 2FA.", [["IPv4", "I P V four"], ["ipv6", "I P V six"], ["2FA", "two F A"]]],
   ["It builds for x86 and ARM64; B2B and P2P are fine.", []],
   ["Mac + PC, or a + sign.", [["+", "plus"], ["+", "plus"]]],
   ["> quoted text, C++ and -v are fine.", []],

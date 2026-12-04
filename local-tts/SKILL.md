@@ -147,6 +147,7 @@ engine does not, so read these lines before you hand the clip over:
 ```
   not in the pronunciation dictionary, so guessed: Novalume. If one sounds wrong, spell it as [word](/phonemes/).
   names from the second dictionary, which has a few in a hundred wrong: Achterberg /ˈæktəɹbəɹɡ/. Check the ones that matter.
+  in capitals and in no dictionary, so spelled letter by letter: XHTML. If one is said as a word, write how it is said: [XHTML](=the words).
   words with two readings, as chosen from the words around them. Check each against the meaning:
     lives        verb /lˈɪvz/ in "Thomas's brother lives in Leeds."; for the other reading (noun) write [lives](/lˈIvz/)
 ```
@@ -163,16 +164,24 @@ engine does not, so read these lines before you hand the clip over:
   that dictionary has a few names in a hundred wrong. Names from the main dictionary and the hand-checked
   list ("Los Angeles", "Siobhan", "Nguyen") are not listed. A person may say their own name another way, so
   mention how you had a name said.
+- **Acronyms and technical terms** that are said as words are said that way however they are capitalised:
+  "JSON", "README", "YAML", "nginx", "macOS", "stdout" as "standard out" and some 130 more are in a
+  hand-checked list, and a file name is read from it too ("config.json", "README.md"). A word in capitals
+  that no dictionary has is spelled if it is short or cannot be said as written ("XHTML", "IHOP"), and
+  guessed as a word if it has five letters or more and can be said ("NOVALUME", "CONCACAF"). That rule is
+  right for most such words and wrong for some, so both kinds are listed under the clip. Letters that were
+  guessed as a word: write them apart, `[UNECE](=U N E C E)`. A word that was spelled: write how it
+  sounds, `[IHOP](=eye hop)`.
 - **Text that is not words** is turned into words where its form or its neighbours leave no doubt: times,
   dates, ranges, units, money, phone numbers, abbreviations, addresses ("12:05", "pages 3-7", "5 km",
   "Dec. 2", "418 Maple St., Austin, TX 78701"). A state without a postal code is read out only where the
   clause ends after it ("in Austin, TX."), because "CT" and "AR" are other things too.
 
 `node scripts/say.ts --script intro.txt --phonemes` prints every word with its sounds without rendering;
-`chosen:`, `guessed:`, `second dictionary:` and `read as:` mark the four cases, and a blank line is where a
-sentence ends. Give it the whole script and the clip's `--persona` or `--voice`: a reading can depend on the
-lines around the word, and British voices have their own sounds (and say "two thousand and nine"). Two links
-change what is said, and captions and word times keep the text as written with both:
+`chosen:`, `guessed:`, `second dictionary:`, `spelled out:` and `read as:` mark the five cases, and a blank
+line is where a sentence ends. Give it the whole script and the clip's `--persona` or `--voice`: a reading
+can depend on the lines around the word, and British voices have their own sounds (and say "two thousand
+and nine"). Two links change what is said, and captions and word times keep the text as written with both:
 `[text](=plain words)` when other words say it right (`[GIF](=jif)`, `[v2](=version two)`),
 `[word](/phonemes/)` for the sounds themselves (`references/phonemes.md`).
 

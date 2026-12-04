@@ -12,7 +12,8 @@ node scripts/say.ts --text "Meet the [Novalume](/nˈOvəlˌum/) Sundial, the lea
 `--phonemes` works with `--script` too, and that is how to check a script: a reading can depend on the lines
 around the word. For a word with two readings, the line holds the link for the other one: copy it as printed.
 For anything else, other words are often enough and easier to get right than phonemes: `[Novalume](=nova loom)`
-says "nova loom" and keeps "Novalume" in the captions and word times, as a phoneme link does. In phonemes, put
+says "nova loom" and keeps "Novalume" in the captions and word times, as a phoneme link does, and
+`[UNECE](=U N E C E)` spells a word that would be said as one. In phonemes, put
 `ˈ` before the vowel of the stressed syllable and `ˌ` before a secondary stress; a word with no stress mark
 sounds swallowed. A link may cover several words: `[New York](/nˈu jˈɔɹk/)`.
 

@@ -36,6 +36,8 @@ export interface Speech {
   guessedWords: string[];
   /** Names that only the second dictionary (CMUdict) has, each with its sounds: a few in a hundred are wrong there. */
   namedWords: string[];
+  /** Words in capitals that no dictionary has, spelled letter by letter although they may be said as words ("NTLDR"). */
+  spelledWords: string[];
   /** Words with two readings ("lives", "record"), with the one chosen from the context. */
   chosenWords: ChosenWord[];
   /** Where a text too long for one call of the model was cut and joined again; empty for most texts. */
@@ -503,6 +505,7 @@ export class Kokoro {
     const units = this.units(tokens, breaks);
     const guessedWords = [...new Set(tokens.filter((t) => t.rating === 1).map((t) => t.text))];
     const namedWords = [...new Set(tokens.filter((t) => t.rating === 2 && /^\p{Lu}/u.test(t.text)).map((t) => `${t.text} /${t.phonemes}/`))];
+    const spelledWords = [...new Set(tokens.filter((t) => t.spelled).map((t) => t.text))];
     const near = (i: number) => tokens.slice(Math.max(0, i - 3), i + 4).map((t) => t.text + t.whitespace).join("").trim();
     const chosenWords = tokens.flatMap((t, i) => (t.chosen ? [{ word: t.text, phonemes: t.phonemes, ...t.chosen, near: near(i), times: 1 }] : []));
 
@@ -520,7 +523,7 @@ export class Kokoro {
     }
     cuts.pop();
     const phonemes = pieces.map((p) => p.phonemes).filter(Boolean).join(" ");
-    if (pieces.length < 2) return { audio: pieces[0]?.audio ?? new Float32Array(0), words: pieces[0]?.words ?? [], phonemes, guessedWords, namedWords, chosenWords, joints: [] };
+    if (pieces.length < 2) return { audio: pieces[0]?.audio ?? new Float32Array(0), words: pieces[0]?.words ?? [], phonemes, guessedWords, namedWords, spelledWords, chosenWords, joints: [] };
 
     // The pauses the model made by itself inside the pieces, after a sentence and after a comma. Silence is
     // looked for with the rumble taken out: some voices leave a low hum where nothing is heard.
@@ -568,6 +571,6 @@ export class Kokoro {
         joints.push({ word: words.length - 1, at: cuts[k], pause: (gap + 2 * pad) / SAMPLE_RATE });
       }
     });
-    return { audio: concat(parts), words, phonemes, guessedWords, namedWords, chosenWords, joints };
+    return { audio: concat(parts), words, phonemes, guessedWords, namedWords, spelledWords, chosenWords, joints };
   }
 }

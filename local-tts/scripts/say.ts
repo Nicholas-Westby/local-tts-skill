@@ -129,7 +129,7 @@ try {
       // "4 p.m." at the end of a sentence: its full stop became the sentence's, and is shown with the word
       const text = token.text + (/\p{L}\.\p{L}/u.test(token.text) && !token.whitespace && tokens[i + 1]?.text === "." ? "." : "");
       const chosen = token.chosen ? `   chosen: ${token.chosen.is}; for the other reading (${token.chosen.otherIs}) write [${token.text}](/${token.chosen.other}/)` : "";
-      console.log(`${text.padEnd(18)} /${token.phonemes}/${token.as ? `   read as: ${token.as}` : ""}${chosen}${token.rating === 1 ? "   guessed: not in the dictionary" : ""}${token.rating === 2 && /^\p{Lu}/u.test(token.text) ? "   second dictionary: check a name that matters" : ""}`);
+      console.log(`${text.padEnd(18)} /${token.phonemes}/${token.as ? `   read as: ${token.as}` : ""}${chosen}${token.rating === 1 ? "   guessed: not in the dictionary" : ""}${token.rating === 2 && /^\p{Lu}/u.test(token.text) ? "   second dictionary: check a name that matters" : ""}${token.spelled ? "   spelled out: in no dictionary" : ""}`);
     }
     process.exit(0);
   }
@@ -164,10 +164,16 @@ try {
     console.log(`  at ${row.target_s} s: starts ${row.start_s} s (${miss} ms), ends ${row.end_s} s, rate x${row.rate}${row.slack_s === null ? "" : `, ${row.slack_s} s to spare`}${row.fits ? "" : "  ** DOES NOT FIT: shorten the text, raise --max-speed or move the mark **"}`);
   }
   if (made.guessedWords.length) {
-    console.log(`  not in the pronunciation dictionary, so guessed: ${made.guessedWords.join(", ")}. If one sounds wrong, spell it as [word](/phonemes/).`);
+    // a word in capitals is guessed when it can be said ("NOVALUME"); some of those are letters all the same ("UNECE")
+    const capitals = made.guessedWords.find((w) => /^[A-Z]{2,}$/.test(w));
+    const letters = capitals ? `; if one in capitals is said as letters, write them apart: [${capitals}](=${[...capitals].join(" ")})` : "";
+    console.log(`  not in the pronunciation dictionary, so guessed: ${made.guessedWords.join(", ")}. If one sounds wrong, spell it as [word](/phonemes/)${letters}.`);
   }
   if (made.namedWords.length) {
     console.log(`  names from the second dictionary, which has a few in a hundred wrong: ${made.namedWords.join(", ")}. Check the ones that matter.`);
+  }
+  if (made.spelledWords.length) {
+    console.log(`  in capitals and in no dictionary, so spelled letter by letter: ${made.spelledWords.join(", ")}. If one is said as a word, write how it is said: [${made.spelledWords[0]}](=the words).`);
   }
   if (made.chosenWords.length) {
     console.log("  words with two readings, as chosen from the words around them. Check each against the meaning:");

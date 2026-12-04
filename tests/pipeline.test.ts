@@ -295,7 +295,20 @@ test("phonemes: overrides are used, British voices use British sounds, unknown w
   const wav = join(dir, "names.wav");
   const made = run("say.ts", "--text", "Welcome to [Nguyen](/wˈɪn/) and [Saoirse](/sˈɪɹʃə/) Analytics, where every Kubernetes cluster is monitored around the clock.", "--out", wav);
   assert.equal(made.status, 0, made.out);
-  assert.match(made.out, /so guessed: Kubernetes\./);
+  // "Kubernetes" is in the table of terms, so it is not a guess, and a guess in small letters gets no advice about capitals
+  assert.doesNotMatch(made.out, /so guessed/);
+  assert.match(run("say.ts", "--text", "Welcome to Novalume.", "--out", join(dir, "guess.wav")).out, /so guessed: Novalume\. If one sounds wrong, spell it as \[word\]\(\/phonemes\/\)\.\n/);
+  // a word in capitals that no dictionary has: one that can be said is guessed, and listed with the link that spells it;
+  // one that cannot is spelled, and listed in case it is a word after all
+  const listing = run("say.ts", "--text", "Serve XHTML from the NOVALUME README.", "--phonemes").out;
+  assert.match(listing, /XHTML +\/[^/\n]+\/ +spelled out: in no dictionary\n/);
+  assert.match(listing, /NOVALUME +\/nˈOvᵊljˌum\/ +guessed: not in the dictionary\n/);
+  assert.match(listing, /README +\/ɹˈidmˌi\/\n/);
+  const capitals = run("say.ts", "--text", "Serve XHTML from the NOVALUME README.", "--out", join(dir, "capitals.wav"));
+  assert.match(capitals.out, /so guessed: NOVALUME\. If one sounds wrong, spell it as \[word\]\(\/phonemes\/\); if one in capitals is said as letters, write them apart: \[NOVALUME\]\(=N O V A L U M E\)\./);
+  assert.match(capitals.out, /in capitals and in no dictionary, so spelled letter by letter: XHTML\. If one is said as a word, write how it is said: \[XHTML\]\(=the words\)\./);
+  assert.deepEqual(sidecar(join(dir, "capitals.wav")).spelled_words, ["XHTML"]);
+  assert.deepEqual(sidecar(join(dir, "capitals.wav")).guessed_words, ["NOVALUME"]);
   // a name that only the second dictionary has is listed with its sounds, for the caller to check
   const named = run("say.ts", "--text", "Ask Ms. Achterberg.", "--out", join(dir, "named.wav"));
   assert.match(named.out, /names from the second dictionary, which has a few in a hundred wrong: Achterberg \/ˈæktəɹbəɹɡ\/\. Check/);

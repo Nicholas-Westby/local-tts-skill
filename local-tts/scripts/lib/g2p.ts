@@ -22,6 +22,9 @@
 // - A word the two dictionaries lack, such as a name, is looked up in CMUdict (cmudict.ts) before
 //   espeak-ng is asked to guess; assets/names.json corrects names the dictionaries get wrong.
 // - An ordinary word in capitals is read as the word ("FREE SHIPPING", "It WORKS!"), not spelled.
+// - Acronyms and technical terms that are said as words (JSON, README, nginx) are read from
+//   assets/terms.json. A word in capitals that no dictionary has is spelled only if it is short or
+//   cannot be said as written (XHTML); a longer one that can is guessed (NOVALUME): `Lexicon.guessed`.
 // - A full stop after a single capital ends the sentence where a sentence plainly begins after
 //   it ("plan B. Then..."), and an emoji is not read out.
 // - Numbers are spelled by `cardinal`/`ordinal`/`year`/`floatWords`, written here to give the
@@ -50,6 +53,8 @@ export interface G2PToken {
   as?: string;
   /** For a word with two readings ("lives", "record"): what the chosen one is, and the one that was not chosen. */
   chosen?: { is: string; other: string; otherIs: string };
+  /** A word in capitals that no dictionary has, spelled letter by letter although it may not be said that way. */
+  spelled?: true;
 }
 export interface G2P { (text: string): Promise<G2PToken[]>; british: boolean }
 
@@ -210,6 +215,8 @@ class Lexicon {
   names: Names | null;
   fixes = new Map<string, string>();
   phrases = new Map<string, string[]>();
+  /** The letter groups that the dictionary's words begin with, end with and have in the middle (see `sayable`). */
+  shapes: Record<"start" | "middle" | "end" | "vowels", Set<string>> | null = null;
 
   constructor(british: boolean, golds: Dict, silvers: Dict, names: Names | null) {
     this.british = british;
@@ -234,11 +241,75 @@ class Lexicon {
     }
     // British voices: a word of their own, or a phrase of their own ("Pall Mall")
     if (british) for (const [key, ps] of Object.entries(table.gb)) key.includes(" ") ? this.phrases.set(key, ps.split(" ")) : this.fixes.set(key, ps);
+    // assets/terms.json: acronyms and technical terms that are said as words, or that the dictionaries get wrong
+    const terms: { us: Record<string, string>; gb: Record<string, string> } = JSON.parse(readFileSync(join(ASSETS, "terms.json"), "utf8"));
+    for (const [word, ps] of Object.entries(terms.us)) this.fixes.set(word, local(ps, word));
+    if (british) for (const [word, ps] of Object.entries(terms.gb)) this.fixes.set(word, ps);
   }
 
-  /** The hand-corrected pronunciation of a name, if it has one. A key with a capital letter matches that spelling only. */
+  /** The hand-corrected pronunciation of a name or term, if it has one. A key with a capital letter matches that spelling only. */
   fixed(word: string): string | null {
     return this.fixes.get(word) ?? this.fixes.get(word.toLowerCase()) ?? null;
+  }
+
+  /**
+   * Can a word be said as written? "NOVALUME" and "CONCACAF" can, "XHTML" and "RDBMS" cannot. The test is
+   * the shape of English words: the letters before the first vowel, after the last one and between two
+   * vowels have to be groups that words of the dictionary have in those places (between vowels, also an
+   * ending followed by a beginning). A "y" counts as a vowel unless a vowel follows it.
+   */
+  sayable(word: string): boolean {
+    const runs = (w: string) => w.replace(/y(?=[aeiou])/g, "Y").match(/[aeiouy]+|[^aeiouy]+/g) ?? [];
+    const vowel = (run: string) => /^[aeiouy]/.test(run);
+    if (!this.shapes) {
+      const count = { start: new Map<string, number>(), middle: new Map<string, number>(), end: new Map<string, number>(), vowels: new Map<string, number>() };
+      for (const key of Object.keys(this.golds)) {
+        if (!/^[a-z]{3,}$/.test(key)) continue;
+        const rs = runs(key);
+        if (!rs.some(vowel)) continue;
+        rs.forEach((run, i) => {
+          const where = vowel(run) ? count.vowels : i === 0 ? count.start : i === rs.length - 1 ? count.end : count.middle;
+          where.set(run, (where.get(run) ?? 0) + 1);
+        });
+      }
+      // a group that fewer than five words have is an oddity ("tsk", "pfft"), not a shape of the language
+      const usual = (m: Map<string, number>) => new Set([...m].filter(([, n]) => n >= 5).map(([run]) => run));
+      this.shapes = { start: usual(count.start), middle: usual(count.middle), end: usual(count.end), vowels: usual(count.vowels) };
+    }
+    const { start, middle, end, vowels } = this.shapes;
+    const rs = runs(word.toLowerCase());
+    return /^[a-z]+$/i.test(word) && rs.some(vowel) && rs.every((run, i) => {
+      if (vowel(run)) return vowels.has(run);
+      if (i === 0) return start.has(run);
+      if (i === rs.length - 1) return end.has(run);
+      return middle.has(run) || [...run].some((_, k) => (k === 0 || end.has(run.slice(0, k))) && start.has(run.slice(k)));
+    });
+  }
+
+  /** A word in capitals that no dictionary, table or rule of word forms knows: letters ("XHTML") unless it is long and can be said. */
+  stranger(word: string): boolean {
+    const wl = word.toLowerCase();
+    return !!this.names && word.length > 1 && /^[A-Z]+$/.test(word) && this.fixed(word) === null && this.gold(word) === undefined &&
+      !this.plain(wl) && this.names.find(wl).length === 0;
+  }
+
+  /**
+   * Is this word in capitals said as written, as a guess, where misaki spells every such word? Yes with five
+   * letters or more that can be said: "NOVALUME", "CONCACAF". In 512,000 words of text that was right for 42
+   * of 45 words. With four letters it is closer (27 words such as "FISA" to 16 letters such as "UCLA"), and a
+   * well-known one said as a word is the worse mistake, so those stay letters and are marked (`doubtful`).
+   */
+  guessed(word: string): boolean {
+    // "US" and three letters is an agency: USPTO, USAAF
+    return word.length > 4 && !/^US[A-Z]{3}$/.test(word) && this.stranger(word) && this.sayable(word);
+  }
+
+  /**
+   * Spelled letter by letter, and possibly wrongly: a word in capitals that no dictionary has, with five
+   * letters or more ("XHTML" is letters, "NTLDR" is not) or with four that can be said ("FISA", "UCLA").
+   */
+  doubtful(word: string): boolean {
+    return word.length > 3 && this.stranger(word) && (word.length > 4 || this.sayable(word));
   }
 
   // misaki's grow_dictionary, resolved on lookup: "Word" finds "word" and "word" finds "Word".
@@ -300,7 +371,7 @@ class Lexicon {
     if (!isAlpha(word) || !lexiconOrds(word)) return false;
     if (word.length === 1) return true;
     if (word === word.toUpperCase() && this.gold(word.toLowerCase()) !== undefined) return true;
-    return isUpper(word.slice(1));
+    return isUpper(word.slice(1)) && !this.guessed(word);
   }
 
   lookup(word: string, tag: string | null, stress: number | null, ctx: Context | null): Result {
@@ -803,6 +874,13 @@ function tagWords(tokens: { text: string; whitespace: string }[], lex: Lexicon, 
     const e = lex.gold(w);
     return e !== undefined && typeof e !== "string" && !Object.hasOwn(e, "None");
   };
+  const letter = (i: number) => tokens[i] !== undefined && /^[A-Z]$/.test(tokens[i].text);
+  const lettered = (i: number) => {
+    let from = i, to = i;
+    while (letter(from - 1) && tokens[from - 1].whitespace) from--;
+    while (letter(to + 1) && tokens[to].whitespace) to++;
+    return to - from >= 2;
+  };
   return tokens.map(({ text, whitespace }, i) => {
     const w = lower[i], next = lower[i + 1];
     let p = i - 1;
@@ -835,6 +913,8 @@ function tagWords(tokens: { text: string; whitespace: string }[], lex: Lexicon, 
     if (/@.*\.(com|org|net|edu|gov)$/.test(text) && URL.test(text)) return "ADD";
     if (/[0-9]/.test(text) || NUMBER_WORDS.has(w)) return "CD";
     if (text.length > 1 && isUpper(text) && /\p{Lu}/u.test(text) && !FUNCTION_WORDS.some((s) => s.has(w)) && !shouted(i)) return "NNP";
+    // "U S A", "A F A I K": three capital letters or more in a row are letters, an A or an I among them too
+    if (headline && (text === "A" || text === "I") && lettered(i)) return "NN";
     // "Option A is cheaper", "from A to Z": a capital A inside a sentence, before a word no article stands before
     if (text === "A" && headline && !sentenceStart(i) && !inCapsLine[i] && (BE.has(next) || HAVE.has(next) || PREPOSITIONS.has(next) || /^(?:and|or|but|to|than)$/.test(next))) return "NN";
     if (w === "a") return nextIsWord ? "DT" : "NN";
@@ -1140,8 +1220,10 @@ export async function createG2P(opts: { british?: boolean; dataDir: string; fait
 
   const fallback = async (tk: MToken): Promise<Result> => {
     if (!opts.faithful && /^[\p{Extended_Pictographic}\u200d\ufe0f\u{1f3fb}-\u{1f3ff}]+$/u.test(tk.text)) return ["", 3]; // an emoji is not read out
-    const ps = await espeak(tk.text, british);
-    return ps === null ? [null, null] : [ps, 1];
+    // "NOVALUME's", "NOVALUMEs": the guesser drops an ending after capitals, so the word is guessed and the ending added
+    const owned = opts.faithful ? null : /^(\p{Lu}{2,})['’]?s$/u.exec(tk.text);
+    const ps = await espeak(owned ? owned[1] : tk.text, british);
+    return ps === null ? [null, null] : [owned ? lexicon.s(ps) : ps, 1];
   };
 
   // Text that is not read as written (12:05, 5 km, pages 3-7) gets the words to say from spoken.ts, as a
@@ -1261,7 +1343,8 @@ export async function createG2P(opts: { british?: boolean; dataDir: string; fait
       const phonemes = (tk.phonemes ?? "").replaceAll("ɾ", "T").replaceAll("ʔ", "t");
       const punctuation = !/[\p{L}\p{N}]/u.test(tk.text) && PUNCT_ONLY.test(phonemes);
       const chosen = tk.reading && tk.rating === 4 ? { chosen: { is: tk.reading.is, other: tk.reading.other.replaceAll("ɾ", "T").replaceAll("ʔ", "t"), otherIs: tk.reading.otherIs } } : {};
-      return { text: tk.text, phonemes, whitespace: tk.whitespace, rating: punctuation ? null : tk.rating, ...(tk.as === null ? {} : { as: tk.as }), ...chosen };
+      const spelled = tk.rating === 3 && !opts.faithful && lexicon.doubtful(tk.text) ? { spelled: true as const } : {};
+      return { text: tk.text, phonemes, whitespace: tk.whitespace, rating: punctuation ? null : tk.rating, ...(tk.as === null ? {} : { as: tk.as }), ...chosen, ...spelled };
     });
   };
   return Object.assign(g2p, { british });

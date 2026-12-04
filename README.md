@@ -36,10 +36,11 @@ renders them again and rebuilds the page, which GitHub Pages serves from `docs/`
   with a longer pause between paragraphs; a heading or a list item (with or without a bullet) is read as a
   sentence, with a pause after it.
 - **Pronunciation**: names from a second dictionary (CMUdict), listed after each clip with their sounds for
-  checking, and from a hand-corrected list ("Los Angeles", "Siobhan", "Mejia"); words with two readings
-  ("lives", "read", "lead", "record") chosen from the sentence, each choice listed with the link that says
-  the other one; times, dates, ranges, units, money and abbreviations read as words; text in capitals read
-  as words, not letters.
+  checking, and from a hand-corrected list ("Los Angeles", "Siobhan", "Mejia"); acronyms and technical terms
+  said the way they are spoken ("JSON" not as the name Jason, "README" as "read me", "nginx", "macOS"),
+  whatever their capitals; words with two readings ("lives", "read", "lead", "record") chosen from the
+  sentence, each choice listed with the link that says the other one; times, dates, ranges, units, money and
+  abbreviations read as words; text in capitals read as words, not letters.
 - **Timing**: the start and end of every word, captions (SRT, VTT), cue sheets in seconds, timecode and
   frames, where any phrase is spoken (`captions.ts --find`), and `{at:12.5}` to make a passage start at a
   moment in a video.
@@ -75,7 +76,7 @@ Every script answers `--help`. [`local-tts/SKILL.md`](local-tts/SKILL.md) is the
 
 ## How it was tested
 
-- 61 automated tests: `npm install && npm test` (the ones that speak need `setup.ts` first).
+- 64 automated tests: `npm install && npm test` (the ones that speak need `setup.ts` first).
 - The text-to-phoneme code is a port of the Python original (misaki): with the additions below switched
   off, 99.65% of 18,051 words come out identical. The pitch tracker matches Praat frame for frame on 58
   clips (largest difference 0.06 Hz).
@@ -115,6 +116,27 @@ Every script answers `--help`. [`local-tts/SKILL.md`](local-tts/SKILL.md) is the
   birth in 600 still has a name that is guessed wrong. An entry takes a name off the "guessed" list under a
   clip, so only names whose usual pronunciation is not in doubt were entered. Of the 6,000 most frequent US
   surnames only seven are guessed.
+- Acronyms and technical terms: until this version "README" and "YAML" in capitals were spelled letter by
+  letter, "config.json" was said with the name Jason, "macOS" as "mack-oss" and "AES-256" as "eyes two
+  fifty-six". 142 terms are in a hand-checked table now ("JSON", "nginx", "LDAP", "stdout" as "standard
+  out"), for any capitals and for file names. A word in capitals that no dictionary has was always spelled;
+  one of five letters or more that can be said as written now goes to the guesser. "Can be said" is a test
+  of the word's letter groups against those of the dictionary's words: it passes 106 of the dictionary's
+  own 119 acronyms of that length that are said as words. In 39,778 test texts (512,000 words: sentences
+  from Wikipedia and Tatoeba, and scripts written for the tests) the rule changes 45 words, nearly all of
+  them in the Wikipedia sentences. Read one by one, 42 are said as words ("CONCACAF", "ICANN", "GEDCOM",
+  "HAARP") and three are part letters or a numeral ("CIELAB", "CIELUV", "COPII"). The risk is an initialism
+  that happens to be sayable. Of 64 with five letters or more written from memory ("XHTML", "RDBMS",
+  "UNHCR", "LGBTQ"), 49 cannot be said and stay letters, and the guesser spells one itself; six are "US"
+  and an agency's three letters ("USPTO"), which a rule now spells; eight came out as words ("AFAIK" as
+  "a-fake", "ICCID") and are in the table now. Others like them remain. A word of four letters is still
+  spelled, because a well-known initialism said as a word ("UCLA", "YMCA") is the worse mistake; of the 58
+  in those texts that can be said, 27 are words ("FISA", "IHOP"), 16 are letters and 15 could not be
+  placed. So every word in capitals that was guessed, or spelled without a dictionary to say so, is listed
+  under the clip with the link that corrects it. Nothing else in those texts changed but 17 words from the
+  table ("gzip", "config", "IPsec") and the "the" or "to" before a changed word. A phoneme recogniser heard
+  the table's reading, not the old one, for all 28 such words in 12 clips from four voices. One of its
+  findings changed the table: British voices reduced the second vowel of "JSON" until it was marked.
 - Long scripts: in a 434-word script the first release left a full second of silence in the middle of a
   phrase. The longest there is now the model's own 0.4 s (0.54 s in any clip measured, with the slowest
   voice), paragraph pauses are within 25 ms of what was asked, and `check.ts` warns about any silence of
@@ -163,6 +185,9 @@ Every script answers `--help`. [`local-tts/SKILL.md`](local-tts/SKILL.md) is the
 - A recogniser sometimes mishears a correct word, and respells names it has never seen.
 - A word with two readings is chosen wrong about once in twenty, and `check.ts` cannot tell: the recogniser
   writes "lives" for both. `say.ts` lists each choice so that it can be checked against the meaning.
+- A word in capitals that no dictionary has is spelled or said by a rule of thumb, and the rule is wrong for
+  some ("UNECE" comes out as a word). `say.ts` lists each such word. `check.ts` is no help with these: the
+  recogniser writes "Json" whether "JSON" or the name Jason was said.
 
 ## Licence and credits
 
