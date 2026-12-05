@@ -79,6 +79,26 @@ test("plurals and possessives follow their word, names keep the name dictionary'
   ]) assert.equal(await word(text, target), want, text);
 });
 
+test("nobody and anybody are one word, not no body and any body", async () => {
+  // the American dictionary stresses their "bod", which the voices say as long as the word "body"
+  for (const [text, target, want] of [
+    ["It runs with nobody watching.", "nobody", "nˈObədi"],
+    ["Nobody saw it.", "Nobody", "nˈObədi"],
+    ["That is nobody's business.", "nobody's", "nˈObədiz"],
+    ["Has anybody seen the report?", "anybody", "ˈɛnibədi"],
+    ["It is anybody's guess.", "anybody's", "ˈɛnibədiz"],
+    // as the dictionary has them: the other two already, and "body" where it is a word or a part with its own stress
+    ["Somebody told everybody.", "Somebody", "sˈʌmbədi"],
+    ["Somebody told everybody.", "everybody", "ˈɛvɹibədi"],
+    ["An antibody test.", "antibody", "ˈæntəbˌɑdi"],
+  ]) assert.equal(await word(text, target), want, text);
+  assert.match(await said("There was no body of work to show."), / nˈO bˈɑdi /);
+  // British voices: "nobody" as their dictionary has it, "anybody" like its "everybody", a full vowel without a stress
+  assert.equal(await word("It runs with nobody watching.", "nobody", true), "nˈQbədi");
+  assert.equal(await word("Has anybody seen the report?", "anybody", true), "ˈɛnɪbɒdi");
+  assert.equal(await word("Somebody told everybody.", "everybody", true), "ˈɛvɹɪbɒdi");
+});
+
 test("a British voice keeps the and of a number", async () => {
   assert.equal(await word("She has worked here since 2009.", "2009", true), "tˈuː θˈWzᵊnd and nˈIn");
   assert.equal(await word("She has worked here since 2009.", "2009"), "tˈu θˈWzᵊnd nˈIn");
@@ -341,11 +361,100 @@ test("a button is named for what it does, and wind that gusts is the weather", a
   ]) assert.equal(await word(text, target), want, text);
 });
 
+test("read is the present in a command and after a helper verb, the past in a story", async () => {
+  for (const [text, want] of [
+    // a command: after a comma, after "and", in a quotation, after "please"
+    ["Finally, read its summary.", "ɹˈid"],
+    ["Once the agent has finished, read its summary.", "ɹˈid"],
+    ["An hour later, read the report it wrote.", "ɹˈid"],
+    ["When the run is done, open the pull request and read the diff.", "ɹˈid"],
+    ["\"Read it,\" she said.", "ɹˈid"],
+    ["She said, \"Read it.\"", "ɹˈid"],
+    ["Please read on.", "ɹˈid"],
+    // a story: something before the word is in the past, or commas set words off after a subject
+    ["She sat down, read the letter and wept.", "ɹˈɛd"],
+    ["He opened the file, read its summary and closed it.", "ɹˈɛd"],
+    ["Pickwick, the president, read the paper.", "ɹˈɛd"],
+    ["Dorian took the note up and read it.", "ɹˈɛd"],
+    ["I have received your letter and read it twice.", "ɹˈɛd"],
+    ["The poem, read aloud, moved them.", "ɹˈɛd"],
+    // a question puts the helper verb before the subject; an adverb may stand between
+    ["Have you ever read the Old Testament?", "ɹˈɛd"],
+    ["Has anyone here read the whole thing?", "ɹˈɛd"],
+    ["How many books did you read last year?", "ɹˈid"],
+    ["Did anyone actually read the report?", "ɹˈid"],
+    ["She has not yet read the report.", "ɹˈɛd"],
+    // after "do" and "is" it is what is done; "is read" alone is the past
+    ["All you do is read its summary.", "ɹˈid"],
+    ["All I did was read the summary.", "ɹˈid"],
+    ["It is read by millions.", "ɹˈɛd"],
+    ["Everything they do is read as weakness.", "ɹˈɛd"],
+    // someone is made to read; "have you read" asks, and "it" is as often what is read
+    ["The teacher had us read that book.", "ɹˈid"],
+    ["I'll have you read it to the class.", "ɹˈid"],
+    ["Did she have you read it?", "ɹˈid"],
+    ["What have you read so far?", "ɹˈɛd"],
+    ["Who have you read lately?", "ɹˈɛd"],
+    ["I had it read to me.", "ɹˈɛd"],
+    ["We had them read by an expert.", "ɹˈɛd"],
+  ]) assert.equal(await word(text, "read"), want, text);
+});
+
+test("you read is the present where the script tells what you do", async () => {
+  for (const [text, want] of [
+    // another thing that you do, in the present: joined to the word, or a clause of its own beside it
+    ["You read its summary and merge the CI-green branch.", "ɹˈid"],
+    ["An hour later you read its summary and merge the CI-green branch.", "ɹˈid"],
+    ["The agent opens a pull request. You read its summary. You merge the branch.", "ɹˈid"],
+    ["You give the agent a task. You read its summary.", "ɹˈid"],
+    // how often
+    ["Every morning you read its summary.", "ɹˈid"],
+    ["Once a day, you read its summary.", "ɹˈid"],
+    // a story, a state of mind and a question show no such thing
+    ["You read its summary and merged the branch.", "ɹˈɛd"],
+    ["You read my diary. You went through my things.", "ɹˈɛd"],
+    ["You read the letter. You know what it says.", "ɹˈɛd"],
+    ["You read my letter. You come here and tell me this?", "ɹˈɛd"],
+  ]) assert.equal(await word(text, "read"), want, text);
+});
+
 test("the parts of a hyphenated compound are chosen too", async () => {
   assert.match(await word("It was a last-minute decision.", "last-minute"), /mˈɪnət$/);
   assert.match(await word("Take a five-minute break.", "five-minute"), /mˈɪnət$/);
   assert.match(await word("Use lead-free paint.", "lead-free"), /^lˈ?ɛd/);
   assert.match(await word("She is a well-read student.", "well-read"), /ɹˈɛd$/);
+});
+
+test("an acronym said as letters is a word of its own in a compound", async () => {
+  for (const [text, target, want] of [
+    // run into one word, "green" was said like an ending of "CI", and letters lost their stress: "see-pee-YOO-intensive"
+    ["Push a CI-green branch.", "CI-green", "sˌiˈI ɡɹˈin"],
+    ["An AI-powered tool.", "AI-powered", "ˈAˌI pˈWəɹd"],
+    ["A CPU-intensive task.", "CPU-intensive", "sˌipˌijˈu ɪntˈɛnsɪv"],
+    ["The US-based team.", "US-based", "jˌuˈɛs bˈAst"],
+    ["An HTML-to-PDF step.", "HTML-to-PDF", "ˌAʧtˌiˌɛmˈɛl tə pˌidˌiˈɛf"],
+    ["Send the X-API-Key header.", "X-API-Key", "ˈɛks ˌApˌiˈI kˈi"],
+    ["The pre-CI checks.", "pre-CI", "pɹˈi sˌiˈI"],
+    ["Set API_KEY first.", "API_KEY", "ˌApˌiˈI kˈi"],
+    // capitals at the end of a name, a plural, small letters
+    ["A macOS-native app.", "macOS-native", "mˌækˌOˈɛs nˈATɪv"],
+    ["A PhD-level course.", "PhD-level", "pˈiˌAʧdˈi lˈɛvᵊl"],
+    ["Five PRs-per-day pace.", "PRs-per-day", "pˌiˈɑɹz pɜɹ dˈA"],
+    ["An api-first design.", "api-first", "ˌApˌiˈI fˈɜɹst"],
+    // an acronym that is said as a word is a word like any other, and those stay one word
+    ["A JSON-encoded body.", "JSON-encoded", "ʤˌAsɑnɪnkˈOdᵻd"],
+    ["A NASA-funded study.", "NASA-funded", "nˌæsəfˈʌndᵻd"],
+    ["A video-based course.", "video-based", "vˈɪdiObˌAst"],
+    ["A well-known fact.", "well-known", "wˌɛlnˈOn"],
+    // one letter and a word, a prefix the dictionary has, an ending
+    ["A T-shirt.", "T-shirt", "tˈiʃˌɜɹt"],
+    ["A non-US customer.", "non-US", "nˌɑnjˌuˈɛs"],
+    ["He was DJ-ing all night.", "DJ-ing", "dˈiʤˌAˌɪŋ"],
+  ]) assert.equal(await word(text, target), want, text);
+  assert.equal(await word("Push a CI-green branch.", "CI-green", true), "sˌiːˈI ɡɹˈiːn");
+  // the port alone runs them together, as misaki does
+  const port = await createG2P({ dataDir: MODELS, faithful: true });
+  assert.equal((await port("Push a CI-green branch."))[2].phonemes, "sˌiˈIɡɹˌin");
 });
 
 test("every choice is reported with the reading that was not chosen", async () => {

@@ -45,6 +45,25 @@ const CLAUSE_END = new Set([",", ".", "SUB", "CONJ"]);
 const CLAUSE_WORDS = new Set(["that", "which", "who", "whose", "what", "than"]);
 // After these, a word that is sometimes a verb is a noun.
 const NOUN_BEFORE = new Set(["DET", "POSS", "NUM", "JJ", "PREP"]);
+// A subject that a question puts between a helper verb and its verb: "Have you ever read it?" (see `helper`).
+const SUBJECTS = new Set("i you we they he she it anyone anybody someone somebody everyone everybody nobody".split(" "));
+// Someone who is made to read: "I had him read it." "You" and "everyone" are made to read only where "have" has
+// a subject or a helper of its own: "We'll have you read it.", and not "Have you read it?"
+const MADE = new Set("me him her us them".split(" "));
+const MADE_TOO = new Set("you anyone anybody someone somebody everyone everybody nobody".split(" "));
+// What "you" do as a matter of course (see `routine`): how often ("you always told me" is as often the past),
+// what is a state of mind or a remark and not a thing done, and the verbs whose past is spelled like the
+// present, which show neither.
+const OFTEN = new Set("usually often sometimes normally typically generally regularly rarely seldom".split(" "));
+const TIMES = /^(?:time|morning|afternoon|evening|night|day|week|weekend|month|quarter|year|(?:mon|tues|wednes|thurs|fri|satur|sun)day)$/;
+const STATES = new Set("know think see understand believe remember want need feel like love hate mean wish hope suppose guess doubt seem look sound have get say".split(" "));
+const ALIKE = new Set("read let quit hurt bet bid fit shed split offset reset".split(" "));
+// "If you read it, you would know.": not what is done either.
+const SUPPOSED = /^(?:would|could|might|wouldn't|couldn't)$|['’]d$/;
+// A command (see `command`): what tells of the past before it, what it can follow, and what starts a subject.
+const TOLD = new Set([...PAST, "having"]);
+const JOINS = /^(?:and|or|but)$/;
+const NAMES = /^(?:DET|POSS|Cap|PRON|NUM|UP|NN|NNS)$/;
 // "Click Export", "hit Record", "the Close button": a button or key is named for what it does, so the word is the verb.
 const PRESS = new Set("click tap press hit select choose".split(" "));
 const DOES = new Set("animate close combine compress convert decrease delegate discard duplicate estimate export extract import increase insert invert invite isolate present read record refund reject resume separate transform use".split(" "));
@@ -74,6 +93,22 @@ export interface Describer {
    * (only its capital letter and its ending), so weights learned on one word carry over to another.
    */
   features(tokens: string[], i: number): string[];
+  /**
+   * The tense that a helper verb gives tokens[i] as a verb, or null where none does. The present: "to read",
+   * "will not read", "Did you read it?", "I'll have you read it." The past: "has read", "was read", "Have you
+   * ever read it?"
+   */
+  helper(tokens: string[], i: number): "present" | "past" | null;
+  /**
+   * Is tokens[i] a command that names its object: "Finally, read its summary.", "Open it and read the diff."?
+   * For a verb whose past is spelled like the verb itself, where a command is the present.
+   */
+  command(tokens: string[], i: number): boolean;
+  /**
+   * Is tokens[i] what "you" do as a matter of course, with other things that are done: "You read its summary
+   * and merge the branch.", "Every morning you read the log."? For the same verbs as `command`.
+   */
+  routine(tokens: string[], i: number): boolean;
 }
 
 /** `lexicon`: class -> the words that usually are of that class ("NN|VB" for a word that is often either). */
@@ -119,8 +154,8 @@ export function describer(lexicon: Record<string, string>): Describer {
     return "w";
   }
 
-  function features(tokens: string[], i: number): string[] {
-    // the sentence the token is in
+  /** The sentence token i is in (`from` up to `to`), and the class of each of its words: "<s>" outside it. */
+  function sentence(tokens: string[], i: number) {
     let from = i;
     while (from > 0 && !ENDS_SENTENCE.test(tokens[from - 1])) from--;
     let to = i + 1;
@@ -131,6 +166,11 @@ export function describer(lexicon: Record<string, string>): Describer {
       if (!classes.has(j)) classes.set(j, j > from && /^['’]s$/i.test(tokens[j]) ? wordClass(`${tokens[j - 1]}'s`) : wordClass(tokens[j], j === from));
       return classes.get(j)!;
     };
+    return { from, to, classAt };
+  }
+
+  function features(tokens: string[], i: number): string[] {
+    const { from, to, classAt } = sentence(tokens, i);
     const word = (k: number) => (i + k < from || i + k >= to ? "<s>" : tokens[i + k].toLowerCase().replace(/\d+/g, "0"));
     const klass = (k: number) => classAt(i + k);
 
@@ -183,7 +223,173 @@ export function describer(lexicon: Record<string, string>): Describer {
     return out;
   }
 
-  return { wordClass, features };
+  /**
+   * Does the word at j tell of the past ("finished", "wrote", "was", "yesterday"), or is it a participle after
+   * its helper ("has finished", "is merged")? Neither are "the failed run" and "once merged". `start` is where
+   * the sentence starts and `klass` gives the class of each of its words.
+   */
+  function tells(tokens: string[], j: number, start: number, klass: (j: number) => string): "past" | "participle" | null {
+    const lower = (k: number) => tokens[k].toLowerCase();
+    if (TOLD.has(lower(j))) return "past";
+    const c = klass(j);
+    if (!/VB[DN]|^-ed$/.test(c)) return null;
+    let helper = j - 1;
+    while (helper >= start && SKIPPED.has(klass(helper))) helper--;
+    if (helper >= start && /^(?:HAVE|BE)$/.test(klass(helper))) return "participle";
+    if (!/^(?:-ed|VBD|VBD\|VBN)$/.test(c)) return null; // "when done", "the written report"
+    const named = j > start && (/^(?:DET|POSS|NUM|SUB)$/.test(klass(j - 1)) || lower(j - 1) === "once");
+    return c === "VBD" || !named ? "past" : null;
+  }
+
+  /**
+   * The helper stands before the word, adverbs aside ("will not easily read", "has not yet read"), or in a
+   * question before the word's subject: "Did you read it?", "Have you ever read it?". After "do" and "is" the
+   * word is what is done, not what is read: "All you do is read the summary." After "have" and the one who is
+   * made to read, it is the verb itself: "I had him read it.", "We'll have you read the terms." Left open is
+   * "I'd", which is "I had" or "I would".
+   */
+  function helper(tokens: string[], i: number): "present" | "past" | null {
+    const { from, to, classAt } = sentence(tokens, i);
+    const lower = (j: number) => (tokens[j] ?? "").toLowerCase();
+    const back = (j: number) => {
+      while (j >= from && (SKIPPED.has(classAt(j)) || lower(j) === "yet")) j--;
+      return j;
+    };
+    const left = back(i - 1);
+    const c = classAt(left);
+    if (c === "TO" || c === "DO") return "present";
+    if (c === "HAVE") return "past";
+    if (c === "MOD") return /['’]d$/.test(lower(left)) ? null : "present";
+    if (c === "BE") {
+      const done = back(left - 1);
+      return (classAt(done) === "DO" || lower(done) === "done") && !/^(?:by|as)$/.test(lower(i + 1)) ? "present" : "past";
+    }
+    const asks = back(left - 1);
+    // "had them read by an expert": there the word is what is done to them
+    if (MADE.has(lower(left))) return classAt(asks) === "HAVE" && lower(i + 1) !== "by" ? "present" : null;
+    if (!SUBJECTS.has(lower(left))) return null;
+    if (classAt(asks) === "DO") return "present";
+    if (classAt(asks) !== "HAVE") return null;
+    // "We have you read the terms.": the one who has it done stands before "have", or a helper of its own does.
+    // "It" is as often what is read: "to have it read to me".
+    const has = back(asks - 1);
+    if (SUBJECTS.has(lower(has)) || /^(?:MOD|TO)$/.test(classAt(has))) return MADE_TOO.has(lower(left)) ? "present" : null;
+    return (tokens[to] ?? "").includes("?") ? "past" : null;
+  }
+
+  /**
+   * A command has three marks. The word opens a clause: adverbs aside it follows the start of the sentence or
+   * of a quotation, a comma, or "and", "or", "but" ("please" before it settles the matter by itself). What it
+   * acts on comes next, as a determiner, a possessive or a pronoun: "the poem, read aloud," is no command. And
+   * nothing said before it is in the past: "She sat down, read the letter and wept." is a story, and so is
+   * "Pickwick, the president, read the paper.", where commas set words off after a subject.
+   */
+  function command(tokens: string[], i: number): boolean {
+    const { from, to, classAt } = sentence(tokens, i);
+    const lower = (j: number) => tokens[j].toLowerCase();
+    let left = i - 1;
+    while (left >= from && SKIPPED.has(classAt(left))) left--;
+    if (classAt(left) === "UH") return true; // "Please read on."
+    // What is said starts with the sentence, or with a quotation that is still open at the word. The narrator's
+    // words before the quotation are not part of it: 'She said, "Read it."'
+    let start = from;
+    const odd = tokens.slice(from, i).filter((t) => t === '"').length % 2 === 1;
+    for (let j = left; j >= from; j--) {
+      const opens = /^[“‘]$/.test(tokens[j]) || (tokens[j] === '"' && odd);
+      if (opens) start = j + 1;
+      if (opens || /^[”’"]$/.test(tokens[j])) break;
+    }
+    const klass = (j: number) => (j === start && j > from ? wordClass(tokens[j], true) : classAt(j));
+    const joined = left >= start && JOINS.test(lower(left));
+    if (left >= start && klass(left) !== "," && !joined) return false;
+    let right = i + 1;
+    while (right < to && SKIPPED.has(classAt(right))) right++;
+    if (right >= to || !(/^(?:DET|POSS|OBJ)$/.test(classAt(right)) || lower(right) === "it")) return false;
+    let commas = 0;
+    let comma = -1; // the last one before the word
+    for (let j = start; j < i; j++) {
+      if (klass(j) !== ",") continue;
+      commas++;
+      comma = j;
+    }
+    for (let j = start; j < i; j++) {
+      const told = tells(tokens, j, start, klass);
+      // "Once it has finished, read its summary." is a command; in "I have received your letter and read it"
+      // the word is a participle too
+      if (told === "past" || (told === "participle" && joined && j > comma)) return false;
+    }
+    if (commas > 1 && !joined) {
+      const first = klass(start);
+      if (NAMES.test(first) || (first === "JJ" && klass(start + 1) !== ",")) return false;
+    }
+    return true;
+  }
+
+  /**
+   * "You read the letter." tells of the past as readily as of the present. Here the word follows "you" in a
+   * statement, what is read comes next as in a command, nothing in the sentence tells of the past or of what
+   * would be, and one thing more shows a course of action. Its clause says how often it is done: "every
+   * morning", "usually", "once a day". Or "you" do another thing, in the present and with a past that is
+   * spelled otherwise: "and merge the branch", or a main clause like "You merge the branch." in this sentence
+   * or the one before or after. A state of mind is no such thing: "You read the letter. You know what it says."
+   */
+  function routine(tokens: string[], i: number): boolean {
+    const here = sentence(tokens, i);
+    const { from, to, classAt } = here;
+    const lower = (j: number) => (tokens[j] ?? "").toLowerCase();
+    let left = i - 1;
+    while (left >= from && SKIPPED.has(classAt(left))) left--;
+    // "you just read", "you once read" and "you never read" are as often the past
+    if (lower(left) !== "you" || tokens.slice(left + 1, i).some((t) => /^(?:just|once|ever|never|already)$/i.test(t))) return false;
+    // "many of you read it" is said of others, and "as if you read it" of nothing that is done
+    if (lower(left - 1) === "of" || (/^(?:if|though)$/.test(lower(left - 1)) && lower(left - 2) === "as")) return false;
+    let right = i + 1;
+    while (right < to && SKIPPED.has(classAt(right))) right++;
+    if (right >= to || !(/^(?:DET|POSS|OBJ)$/.test(classAt(right)) || lower(right) === "it")) return false;
+    // A plain statement: "You come here and tell me this?" is no course of action.
+    const plain = (s: typeof here) => {
+      if ((tokens[s.to] ?? "").includes("?")) return false;
+      for (let j = s.from; j < s.to; j++) if (j !== i && (tells(tokens, j, s.from, s.classAt) === "past" || SUPPOSED.test(lower(j)))) return false;
+      return true;
+    };
+    if (!plain(here)) return false;
+    // how often, in the word's own clause: from the word that opens it to its first comma or the next clause
+    const opens = (j: number) => /^(?:SUB|CONJ)$/.test(classAt(j)) || CLAUSE_WORDS.has(lower(j));
+    let a = left;
+    while (a > from && !opens(a - 1)) a--;
+    let b = right;
+    while (b < to && classAt(b) !== "," && !opens(b)) b++;
+    for (let j = a; j < b; j++) {
+      const next = lower(j + 1);
+      if (OFTEN.has(lower(j)) || (/^(?:every|each)$/.test(lower(j)) && TIMES.test(next)) || (/^(?:once|twice|times)$/.test(lower(j)) && /^(?:a|per)$/.test(next))) return true;
+    }
+    // A thing done, in the present: "merge", "decide", and "check the diff" but not "its summary and review".
+    const does = (s: typeof here, j: number, after: boolean) => {
+      while (j < s.to && SKIPPED.has(s.classAt(j))) j++;
+      const parts = j < s.to ? s.classAt(j).split("|") : [];
+      if (!parts.includes("VB") || STATES.has(lower(j)) || ALIKE.has(lower(j))) return false;
+      return parts.length === 1 || after || /^(?:DET|POSS|OBJ|PRON|PREP|RB)$/.test(s.classAt(j + 1));
+    };
+    // "and merge the branch"; after "to" or a new clause the verb may be another's: "to stay there and wait"
+    for (let j = right + 1; j < to && classAt(j) !== "TO" && classAt(j) !== "SUB" && !CLAUSE_WORDS.has(lower(j)); j++) {
+      if ((JOINS.test(lower(j)) || lower(j) === "then") && does(here, j + 1, false)) return true;
+    }
+    // "you" and what you do, as a main clause: "You merge.", "then you merge", and not "as you call it"
+    const around = [here];
+    if (from > 1) around.push(sentence(tokens, from - 2));
+    if (to + 1 < tokens.length) around.push(sentence(tokens, to + 1));
+    return around.some((s) => {
+      for (let j = s.from; j < s.to; j++) {
+        if (j === left || lower(j) !== "you" || !does(s, j + 1, true)) continue;
+        let before = j - 1;
+        while (before >= s.from && SKIPPED.has(s.classAt(before))) before--;
+        if (before < s.from || /^(?:,|"|CONJ)$/.test(s.classAt(before))) return plain(s);
+      }
+      return false;
+    });
+  }
+
+  return { wordClass, features, helper, command, routine };
 }
 
 interface Layer { bias: number; dense: number[]; weights: Record<string, number> }
@@ -199,7 +405,8 @@ export interface Model {
    * Two readings per spelling: the second is chosen when the total is above zero. Without weights of its own, the
    * verb layer decides (the second reading is then the verb); `alt` then says what the word is when it is not the
    * verb, if that is only a noun ("N": use) or only an adjective ("J": separate). `tense`: the readings are the
-   * past and the present of one verb ("read"), so a helper verb before the word settles it.
+   * past and the present of one verb ("read"), which a helper verb, a command or a course of action settles
+   * (`helper`, `command` and `routine` of the describer).
    */
   words: Record<string, Partial<Layer> & { readings: [Reading, Reading]; tense?: boolean; alt?: string }>;
   /**
@@ -253,14 +460,16 @@ export class Chooser {
     const key = tokens[i].toLowerCase();
     const entry = Object.hasOwn(this.model.words, key) ? this.model.words[key] : undefined;
     if (!entry) return null;
-    const { f, s, g, total } = this.score(tokens, i, entry.alt);
+    const { s, g, total } = this.score(tokens, i, entry.alt);
     let second = (entry.weights ? total(entry as Layer, [...s, g]) : g) > 0;
     if (entry.tense) {
-      // "to read", "will read", "did not read" are the present; "have read", "was read" the past. "I'd" is either.
-      const left = f.find((name) => name.startsWith("lc="))!.slice(3);
-      const word = f.find((name) => name.startsWith("l="))!.slice(2);
-      if (left === "TO" || left === "DO" || (left === "MOD" && !/['’]d$/.test(word))) second = true;
-      else if (left === "HAVE" || left === "BE") second = false;
+      // "to read", "will read", "did you read" are the present; "have read", "was read" the past.
+      const tense = this.describe.helper(tokens, i);
+      if (tense) second = tense === "present";
+      // A command is the present too ("Finally, read its summary."), and so is what "you" do as a matter of
+      // course ("You read its summary and merge."). The model takes both for a story's: "She sat down, read
+      // the letter and wept.", "You read the letter."
+      else if (this.describe.command(tokens, i) || this.describe.routine(tokens, i)) second = true;
     }
     if (DOES.has(key) && isButton(tokens, i)) second = true;
     const after = beside(tokens, i, 1);

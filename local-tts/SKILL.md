@@ -155,7 +155,11 @@ engine does not, so read these lines before you hand the clip over:
 - **Words with two readings**: "lives", "read", "lead", "close", "record", "use" and some 650 more. On
   scripts it had never seen, 19 choices in 20 were right, so a script of a few thousand words holds a wrong
   one. `check.ts` does not find it: the recogniser writes "lives" for either reading. Where a line does not
-  fit the meaning, paste its link into the script.
+  fit the meaning, paste its link into the script. Look at every "read" of a script written in the present.
+  It is "reed" in a command ("Finally, read its summary."), after "to", "will" or "did", and where the
+  sentences say what you do ("You read its summary and merge the branch."). A sentence like "You read its
+  summary." on its own is the past as readily as the present, and comes out as "red": the link on its line,
+  `[read](/ɹˈid/)`, makes it "reed".
 - **Guessed words** are names and coinages that no dictionary here has, sounded out from the spelling.
   For a name the guess is often wrong: four in ten of the given names it had to guess ("Jaden" as "JAD-en";
   about a thousand common ones have been read and corrected) and a third of 32 small British places
@@ -171,7 +175,8 @@ engine does not, so read these lines before you hand the clip over:
   guessed as a word if it has five letters or more and can be said ("NOVALUME", "CONCACAF"). That rule is
   right for most such words and wrong for some, so both kinds are listed under the clip. Letters that were
   guessed as a word: write them apart, `[UNECE](=U N E C E)`. A word that was spelled: write how it
-  sounds, `[IHOP](=eye hop)`.
+  sounds, `[IHOP](=eye hop)`. In a compound, letters are a word of their own: "CI-green" is said as "CI
+  green" and "API_KEY" as "API key", and each still counts as one word in the timings and captions.
 - **Text that is not words** is turned into words where its form or its neighbours leave no doubt: times,
   dates, ranges, units, money, phone numbers, abbreviations, addresses ("12:05", "pages 3-7", "5 km",
   "Dec. 2", "418 Maple St., Austin, TX 78701"). A state without a postal code is read out only where the

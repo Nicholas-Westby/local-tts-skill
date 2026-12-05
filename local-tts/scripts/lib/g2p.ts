@@ -20,11 +20,15 @@
 // - Text that is not read as written (12:05, 5 km, Lt. Col., pages 3-7) gets its words from
 //   spoken.ts.
 // - A word the two dictionaries lack, such as a name, is looked up in CMUdict (cmudict.ts) before
-//   espeak-ng is asked to guess; assets/names.json corrects names the dictionaries get wrong.
+//   espeak-ng is asked to guess; assets/names.json corrects names, and a few other words ("nobody"),
+//   that the dictionaries get wrong.
 // - An ordinary word in capitals is read as the word ("FREE SHIPPING", "It WORKS!"), not spelled.
 // - Acronyms and technical terms that are said as words (JSON, README, nginx) are read from
 //   assets/terms.json. A word in capitals that no dictionary has is spelled only if it is short or
 //   cannot be said as written (XHTML); a longer one that can is guessed (NOVALUME): `Lexicon.guessed`.
+// - A compound with an acronym that is said as letters is said as its parts, each a word of its own
+//   ("CI-green" as "CI green", "AI-powered", "API_KEY"), where misaki runs the parts into one word
+//   and takes the stress off the lighter ones: `wordsApart`.
 // - A full stop after a single capital ends the sentence where a sentence plainly begins after
 //   it ("plan B. Then..."), and an emoji is not read out.
 // - Numbers are spelled by `cardinal`/`ordinal`/`year`/`floatWords`, written here to give the
@@ -331,6 +335,23 @@ class Lexicon {
     const s = applyStress(ps.join(""), 0)!;
     const i = s.lastIndexOf(SECONDARY);
     return [i < 0 ? s : s.slice(0, i) + PRIMARY + s.slice(i + 1), 3];
+  }
+
+  /**
+   * Is the word, said as `ps`, said by the names of its letters, or does it end in capitals that are? "CI",
+   * "API", "PhD", "GPUs" and "macOS" are; "NASA" and "JSON" are said as words, and the dictionary's "o-o" is
+   * a sound, not letters.
+   */
+  lettered(word: string, ps: string | null): boolean {
+    const plural = /\p{Lu}s$/u.test(word);
+    const letters = [...(plural ? word.slice(0, -1) : word)].filter(isAlpha);
+    const capitals = /\p{Lu}*$/u.exec(letters.join(""))![0];
+    const spelled = capitals.length > 1 ? [...capitals] : /[-_]/.test(word) ? [] : letters;
+    const names = spelled.map((c) => this.gold(c.toUpperCase()));
+    if (!ps || names.length < 2 || names.some((n) => typeof n !== "string")) return false;
+    const bare = (sounds: string) => sounds.replaceAll(PRIMARY, "").replaceAll(SECONDARY, "");
+    const said = bare(plural ? this.s(names.join(""))! : names.join(""));
+    return capitals.length > 1 ? bare(ps).endsWith(said) : bare(ps) === said;
   }
 
   getSpecialCase(word: string, tag: string, stress: number | null, ctx: Context): Result {
@@ -1110,7 +1131,7 @@ function tokenContext(ctx: Context, ps: string | null, token: MToken): Context {
   return { futureVowel: vowel, futureTo };
 }
 
-function resolveTokens(tokens: MToken[]): void {
+function resolveTokens(tokens: MToken[], apart?: MToken[][] | null): void {
   const text = tokens.slice(0, -1).map((t) => t.text + t.whitespace).join("") + tokens[tokens.length - 1].text;
   const kinds = new Set([...text].filter((c) => !SUBTOKEN_JUNKS.has(c)).map((c) => (isAlpha(c) ? 0 : isDigit(c) ? 1 : 2)));
   const prespace = text.includes(" ") || text.includes("/") || kinds.size > 1;
@@ -1128,6 +1149,14 @@ function resolveTokens(tokens: MToken[]): void {
     }
   });
   if (prespace) return;
+  if (apart) {
+    // each part is stressed as the word it is, with a space before it
+    apart.forEach((part, k) => {
+      resolveTokens(part);
+      if (k > 0) part.find((tk) => tk.phonemes)!.prespace = true;
+    });
+    return;
+  }
   let indices = tokens.flatMap((tk, i): [number, number, number][] =>
     tk.phonemes ? [[tk.phonemes.includes(PRIMARY) ? 1 : 0, stressWeight(tk.phonemes), i]] : []);
   if (indices.length === 2 && tokens[indices[0][2]].text.length === 1) {
@@ -1138,6 +1167,27 @@ function resolveTokens(tokens: MToken[]): void {
   if (indices.length < 2 || indices.reduce((n, [b]) => n + b, 0) <= Math.floor((indices.length + 1) / 2)) return;
   indices = indices.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]).slice(0, Math.floor(indices.length / 2));
   for (const [, , i] of indices) tokens[i].phonemes = applyStress(tokens[i].phonemes, -0.5);
+}
+
+// An ending that a hyphen joins to its word: "DJ-ing", "OK-ed".
+const ENDINGS = /^(?:s|es|d|ed|er|ers|ing|ish|ism|ist|ness|y)$/i;
+
+/**
+ * The parts of a compound that has an acronym said as letters: "CI-green", "AI-powered", "X-API-Key". Each is
+ * said as a word of its own, as it is without the hyphens. Run into one word, the letters are hurried and
+ * lose their stresses to the word beside them, or that word is said like an ending of theirs. `units` are
+ * the spans of `tokens` that the lexicon knew as one word. Null for any other compound.
+ */
+function wordsApart(tokens: MToken[], units: [number, number][], lexicon: Lexicon): MToken[][] | null {
+  const text = (from: number, to: number) => tokens.slice(from, to).map((t) => t.text).join("");
+  if (!units.some(([from, to]) => lexicon.lettered(text(from, to), tokens[from].phonemes))) return null;
+  const parts: MToken[][] = [[]];
+  tokens.forEach((tk, i) => {
+    if (/^[-_]+$/.test(tk.text) && !units.some(([from, to]) => from <= i && i < to)) parts.push([]);
+    else parts[parts.length - 1].push(tk);
+  });
+  const words = parts.filter((part) => part.some((tk) => tk.phonemes));
+  return words.length < 2 || words.some((part) => ENDINGS.test(part.map((tk) => tk.text).join(""))) ? null : words;
 }
 
 // Map each spaCy-like token to the whitespace word (or link) of preprocess() it overlaps, as spaCy's Alignment does.
@@ -1296,6 +1346,7 @@ export async function createG2P(opts: { british?: boolean; dataDir: string; fait
         continue;
       }
       let left = 0, right = w.length, shouldFallback = false;
+      const units: [number, number][] = []; // the spans that the lexicon knew as one word
       while (left < right) {
         const span = w.slice(left, right);
         const tk = span.some((t) => t.alias !== null || t.phonemes !== null) ? null : mergeTokens(span);
@@ -1308,6 +1359,7 @@ export async function createG2P(opts: { british?: boolean; dataDir: string; fait
             x.rating = rating;
           }
           ctx = tokenContext(ctx, ps, tk!);
+          units.push([left, right]);
           right = left;
           left = 0;
         } else if (left + 1 < right) {
@@ -1334,7 +1386,7 @@ export async function createG2P(opts: { british?: boolean; dataDir: string; fait
           x.rating = w[0].rating;
         }
       } else {
-        resolveTokens(w);
+        resolveTokens(w, opts.faithful ? null : wordsApart(w, units, lexicon));
       }
     }
 

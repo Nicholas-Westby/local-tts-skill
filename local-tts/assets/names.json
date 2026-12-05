@@ -1,5 +1,5 @@
 {
-  "about": "Names, and a few verb forms, that the dictionaries get wrong or lack, in the dictionaries' phoneme alphabet. A key with a capital letter matches that spelling only. 'us' entries are converted for British voices unless 'gb' has the word. 'phrases' are names of several words whose parts are said differently on their own; 'gb' may hold such a phrase for British voices.",
+  "about": "Names, and a few other words, that the dictionaries get wrong or lack, in the dictionaries' phoneme alphabet. A key with a capital letter matches that spelling only. 'us' entries are converted for British voices unless 'gb' has the word. 'phrases' are names of several words whose parts are said differently on their own; 'gb' may hold such a phrase for British voices.",
   "us": {
     "Coquet": "kˈOkət", "DE": "dˌiˈi", "DES": "dˌiˌiˈɛs", "GNOME": "ɡənˈOm",
     "Ravel": "ɹəvˈɛl", "aarav": "ˈɑɹəv", "abagail": "ˈæbəɡˌAl", "abdiel": "ˈæbdiˌɛl",
@@ -21,7 +21,7 @@
     "aniya": "ənˈIə", "aniyah": "ənˈIə", "annalise": "ˌænəlˈis", "annemarie": "ˌænməɹˈi",
     "annmarie": "ˌænməɹˈi", "anouk": "ənˈuk", "antetokounmpo": "ˌɑntətəkˈunbO", "antione": "æntwˈɑn",
     "antionette": "ˌæntwənˈɛt", "antwan": "æntwˈɑn", "antwon": "æntwˈɑn", "anya": "ˈɑnjə",
-    "araceli": "ˌɛɹəsˈɛli", "aracely": "ˌɛɹəsˈɛli", "araujo": "əɹˈWhO", "arbroath": "ɑɹbɹˈOθ",
+    "anybody": "ˈɛnibədi", "araceli": "ˌɛɹəsˈɛli", "aracely": "ˌɛɹəsˈɛli", "araujo": "əɹˈWhO", "arbroath": "ɑɹbɹˈOθ",
     "archuleta": "ˌɑɹʧəlˈɛɾə", "arely": "ɑɹˈɛli", "ariah": "ˈɑɹiə", "ariyah": "ˈɑɹiə",
     "armijo": "ɑɹmˈihO", "arya": "ˈɑɹiə", "asus": "ˈAsus", "athenry": "ˌæθənɹˈI",
     "aux": "ˈɔks", "averie": "ˈAvəɹi", "aviemore": "ˌævimˈɔɹ", "ayaan": "ɑjˈɑn",
@@ -165,7 +165,7 @@
     "nathanial": "nəθˈænjəl", "nathen": "nˈAθən", "naya": "nˈIə", "nayeli": "nɑjˈɛli",
     "nenagh": "nˈinə", "nevaeh": "nəvˈAə", "neymar": "nˈAmɑɹ", "niamh": "nˈiv",
     "nichole": "nɪkˈOl", "nikhil": "nɪkˈil", "nikole": "nɪkˈOl", "nkechi": "ɛŋkˈɛʧi",
-    "noelia": "nOˈɛliə", "noemi": "nOˈɛmi", "northolt": "nˈɔɹθOlt", "nuala": "nˈulə",
+    "nobody": "nˈObədi", "noelia": "nOˈɛliə", "noemi": "nOˈɛmi", "northolt": "nˈɔɹθOlt", "nuala": "nˈulə",
     "odhran": "ˈOɹən", "odhrán": "ˈOɹən", "oisín": "ˈOʃin", "ojeda": "OhˈAdə",
     "oluwaseun": "ˌOluwəʃˈAun", "omari": "Omˈɑɹi", "omarion": "Omˈɛɹiən", "oonagh": "ˈunə",
     "orlaith": "ˈɔɹlə", "osvaldo": "ɑzvˈɑldO", "owain": "ˈOIn", "padraig": "pˈɔdɹɪɡ",
@@ -226,7 +226,7 @@
     "áine": "ˈɔnjə"
   },
   "gb": {
-    "adidas": "ˈadɪdas", "aldi": "ˈaldi", "angeles": "ˈanʤɪlˌiːz", "avon": "ˈAvᵊn",
+    "adidas": "ˈadɪdas", "aldi": "ˈaldi", "angeles": "ˈanʤɪlˌiːz", "anybody": "ˈɛnɪbɒdi", "avon": "ˈAvᵊn",
     "bach": "bˈɑːk", "beaulieu": "bjˈuːli", "belvoir": "bˈiːvə", "berwick": "bˈɛɹɪk",
     "birmingham": "bˈɜːmɪŋəm", "blyth": "blˈIð", "bon voyage": "bˌɒn vYˈɑːʒ", "cancun": "kankˈuːn",
     "chopin": "ʃˈɒpan", "croissant": "kwˈasɒn", "croissants": "kwˈasɒnz", "dalziel": "diːˈɛl",

@@ -38,7 +38,8 @@ renders them again and rebuilds the page, which GitHub Pages serves from `docs/`
 - **Pronunciation**: names from a second dictionary (CMUdict), listed after each clip with their sounds for
   checking, and from a hand-corrected list ("Los Angeles", "Siobhan", "Mejia"); acronyms and technical terms
   said the way they are spoken ("JSON" not as the name Jason, "README" as "read me", "nginx", "macOS"),
-  whatever their capitals; words with two readings ("lives", "read", "lead", "record") chosen from the
+  whatever their capitals, and letters said as a word of their own in a compound ("CI-green", "AI-powered");
+  words with two readings ("lives", "read", "lead", "record") chosen from the
   sentence, each choice listed with the link that says the other one; times, dates, ranges, units, money and
   abbreviations read as words; text in capitals read as words, not letters.
 - **Timing**: the start and end of every word, captions (SRT, VTT), cue sheets in seconds, timecode and
@@ -76,7 +77,7 @@ Every script answers `--help`. [`local-tts/SKILL.md`](local-tts/SKILL.md) is the
 
 ## How it was tested
 
-- 64 automated tests: `npm install && npm test` (the ones that speak need `setup.ts` first).
+- 68 automated tests: `npm install && npm test` (the ones that speak need `setup.ts` first).
 - The text-to-phoneme code is a port of the Python original (misaki): with the additions below switched
   off, 99.65% of 18,051 words come out identical. The pitch tracker matches Praat frame for frame on 58
   clips (largest difference 0.06 Hz).
@@ -137,6 +138,29 @@ Every script answers `--help`. [`local-tts/SKILL.md`](local-tts/SKILL.md) is the
   table ("gzip", "config", "IPsec") and the "the" or "to" before a changed word. A phoneme recogniser heard
   the table's reading, not the old one, for all 28 such words in 12 clips from four voices. One of its
   findings changed the table: British voices reduced the second vowel of "JSON" until it was marked.
+- "nobody", "CI-green" and "read" sounded wrong in one tutorial, each for a reason that reaches further. The
+  American dictionary gives "nobody" and "anybody" the full vowel of "body" with a stress of its own, as in
+  "antibody", where "somebody" and "everybody" have the weak one. In two tutorial sentences from two
+  American voices that vowel lasted 50 to 100 ms, and a phoneme recogniser took three of the four takes for
+  the full-vowel form; with the weak vowel it lasts 25 ms and all four fit the weak form. British voices had
+  the same in "anybody" only. A hyphenated compound was run into one word with the stress taken off its
+  lighter parts, which hurries an acronym: in the default voice "CI-green" took 450 ms and takes 600 to 675
+  ms now, as "CI green" does, and in takes of "AI-powered", "LLM-generated" and "HTTP-only" the recogniser
+  had lost a letter. A compound with an acronym that is said as letters is now said as separate words
+  ("US-based", "X-API-Key", "API_KEY"); "JSON-encoded", "well-known", "T-shirt" and "DJ-ing" are as before.
+  "read" was the past in "Finally, read its summary." and in "You read its summary and merge the branch."
+  Rules now decide a command, a helper verb before the subject ("Did you read", "Have you ever read"), "All
+  you do is read", "had us read", and a course of action told to "you". In 203,000 texts (7.0 million words:
+  the test sets, 99,691 paragraphs of old books and 83,842 Tatoeba sentences) all this changes 8,494 words
+  for American voices and nothing else: 8,070 are "nobody" or "anybody", 334 are compounds and 90 are
+  "read". The 239 different compounds and the 90 were read one by one. No compound is worse, and all 90 are
+  right now: 39 became the present, 51 the past (47 of them questions like "Have you ever read ...?"). The
+  164 labelled "read" of the test sets are as they were, 159 of them right. The rule for "you" was also
+  tried on the 10,352 places in those texts where "you" is followed by another verb that shows its tense,
+  with "read" put in the verb's place: it spoke 93 times, and 92 times the verb was in the present. What is
+  left: "You read its summary." with nothing beside it is the past as readily as the present, and is read as
+  the past. Of 400 sentences in the present written to try this ("In the morning, you read the log."), 113
+  came out as the past before and 67 do now.
 - Long scripts: in a 434-word script the first release left a full second of silence in the middle of a
   phrase. The longest there is now the model's own 0.4 s (0.54 s in any clip measured, with the slowest
   voice), paragraph pauses are within 25 ms of what was asked, and `check.ts` warns about any silence of
@@ -184,7 +208,8 @@ Every script answers `--help`. [`local-tts/SKILL.md`](local-tts/SKILL.md) is the
 - English only. The best male voices are graded C+ by Kokoro's author; `say.ts --list` shows every grade.
 - A recogniser sometimes mishears a correct word, and respells names it has never seen.
 - A word with two readings is chosen wrong about once in twenty, and `check.ts` cannot tell: the recogniser
-  writes "lives" for both. `say.ts` lists each choice so that it can be checked against the meaning.
+  writes "lives" for both. `say.ts` lists each choice so that it can be checked against the meaning. "You
+  read its summary." alone is the past as readily as the present, and is read as the past.
 - A word in capitals that no dictionary has is spelled or said by a rule of thumb, and the rule is wrong for
   some ("UNECE" comes out as a word). `say.ts` lists each such word. `check.ts` is no help with these: the
   recogniser writes "Json" whether "JSON" or the name Jason was said.
