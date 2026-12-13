@@ -12,6 +12,7 @@ export interface PreviewClip {
   /** The waveform's outline: the peak level of each slice, 0 to 1. */
   peaks: number[];
   words: TimedWord[];
+  segments?: { speaker?: string; first_word: number }[];
   cues: { name: string; t: number }[];
   /** The script as it was written, shown folded away. */
   script?: string;
@@ -49,6 +50,7 @@ canvas { flex: 1 1 240px; min-width: 0; height: 72px; cursor: pointer; touch-act
 .words span { padding: 2px 1px; border-radius: 3px; cursor: pointer; }
 .words .said { color: var(--soft); }
 .words .now { background: var(--now); color: var(--on-now); }
+.words b { display: inline-block; min-width: 3em; font-size: 0.85rem; color: var(--played); }
 .cues { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 10px 0 0; padding: 0; list-style: none; color: var(--soft); font-size: 0.85rem; }
 .cues .hit { color: var(--now); font-weight: 600; }
 details { margin: 10px 0 0; color: var(--soft); font-size: 0.85rem; }
@@ -112,12 +114,23 @@ document.querySelectorAll("article").forEach((card, n) => {
 
 /** The page. `intro` is HTML placed under the title. */
 export function previewPage(title: string, clips: PreviewClip[], intro = ""): string {
+  const transcript = (clip: PreviewClip) => {
+    const turns = new Map<number, string>();
+    clip.segments?.forEach(({ speaker, first_word }, i, all) => {
+      if (speaker && speaker !== all[i - 1]?.speaker) turns.set(first_word, speaker);
+    });
+    return clip.words.map((w, i) => {
+      const name = turns.get(i);
+      const label = name ? `${i ? "<br>" : ""}<b>${escape(name)}</b> ` : "";
+      return `${label}<span>${escape(w.w)}</span>`;
+    }).join(" ");
+  };
   const cards = clips.map(
     (clip) => `<article>
 <h2>${escape(clip.title)}</h2>
 <p class="about">${escape(clip.about)}</p>
 <div class="player"><button aria-label="Play">&#9654;</button><canvas></canvas><span class="time"></span></div>
-<p class="words">${clip.words.map((w) => `<span>${escape(w.w)}</span>`).join(" ")}</p>
+<p class="words">${transcript(clip)}</p>
 ${clip.cues.length ? `<ul class="cues">${clip.cues.map((c) => `<li>${escape(c.name)}: ${c.t.toFixed(2)} s</li>`).join("")}</ul>` : ""}
 ${clip.script ? `<details><summary>Script</summary><pre>${escape(clip.script)}</pre></details>` : ""}
 <audio preload="metadata" src="${clip.src}"></audio>

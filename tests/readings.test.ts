@@ -485,3 +485,32 @@ test("the chooser's data keeps its contract", () => {
   assert.equal(new Set(listed).size, listed.length, "a word is listed under two classes");
   assert.ok(Object.keys(model.words).length >= 150 && listed.length > 20000);
 });
+
+test("product names, possessives and letter names survive normal prose", async () => {
+  for (const [name, sounds] of [
+    ["Airbnb", "ˌɛɹbˌiɛnbˈi"], ["GitHub's", "ɡˈɪthˌʌbz"], ["TypeScript", "tˈIpskɹˌɪpt"],
+    ["LinkedIn", "lˌɪŋktˈɪn"], ["Cloudflare", "klˈWdflˌɛɹ"], ["NuGet", "nˈuɡˌɛt"],
+    ["Databricks", "dˈATəbɹˌɪks"], ["SHA-256", "ʃˈɑ tˈu fˈɪfti sˈɪks"],
+  ]) assert.equal(await word(`Check ${name} today.`, name), sounds, name);
+  assert.equal(await word("Open VS Code.", "VS"), "vˈi ˈɛs");
+  assert.match(await said("North vs. South"), /vˈɜɹsəs/);
+  assert.equal(await word("Visit Airbnb.", "Airbnb", true), "ˌɛəbˌiːɛnbˈiː");
+});
+
+test("local evidence separates the two senses even in the same sentence", async () => {
+  for (const [text, key, ...expected] of [
+    ["Lead paint can lead to poisoning.", "lead", "lˈɛd", "lˈid"],
+    ["She played a lead role.", "lead", "lˈid"],
+    ["The lead developer found a lead pipe.", "lead", "lˈid", "lˈɛd"],
+    ["They had a lead of six minutes.", "lead", "lˈid"],
+    ["Export, and you're ready.", "export", "ɪkspˈɔɹt"],
+    ["We object to using object storage.", "object", "əbʤˈɛkt", "ˈɑbʤəkt"],
+    ["I read this every morning. Yesterday I read it twice.", "read", "ɹˈid", "ɹˈɛd"],
+    ["We read the data every time. They read it last night.", "read", "ɹˈid", "ɹˈɛd"],
+    ["The first read failed. The read replica was offline.", "read", "ɹˈid", "ɹˈid"],
+  ]) {
+    const matches = (await tokens(text)).filter((t) => t.text.toLowerCase() === key);
+    assert.deepEqual(matches.map((t) => t.phonemes), expected, text);
+    assert.ok(matches.every((t) => t.chosen?.other), text);
+  }
+});

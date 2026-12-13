@@ -85,6 +85,28 @@ function percentile(sorted: Float64Array | number[], p: number): number {
   return sorted[lo] + (sorted[Math.min(lo + 1, sorted.length - 1)] - sorted[lo]) * (at - lo);
 }
 
+/** Use a single gain per voice, preserving quiet lines and emphasis within each part.
+ * Measure one segment at a time so alternating speakers don't require extra tracks. */
+export function balanceVoices(audio: Float32Array, sr: number, segments: { start: number; end: number; voice: string }[]): void {
+  if (new Set(segments.map((s) => s.voice)).size < 2) return;
+  const levels = new Map<string, number[]>();
+  for (const { voice, start, end } of segments) {
+    const value = lufs(audio.subarray(Math.round(start * sr), Math.round(end * sr)), sr);
+    if (value === null) continue;
+    if (!levels.has(voice)) levels.set(voice, []);
+    levels.get(voice)!.push(value);
+  }
+  if (levels.size < 2) return;
+  const median = (values: number[]) => percentile(values.sort((a, b) => a - b), 50);
+  const typical = new Map([...levels].map(([voice, values]) => [voice, median(values)]));
+  const target = median([...typical.values()]);
+  for (const { voice, start, end } of segments) {
+    const db = Math.max(-6, Math.min(6, target - (typical.get(voice) ?? target)));
+    const gain = 10 ** (db / 20);
+    for (let i = Math.round(start * sr), stop = Math.round(end * sr); i < stop; i++) audio[i] *= gain;
+  }
+}
+
 /**
  * Downward compression on 5 ms frame levels. The threshold sits `kneeDb` below the level the loudest 5% of
  * speech frames reach, so the same settings suit quiet and loud voices.

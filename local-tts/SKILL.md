@@ -2,9 +2,9 @@
 name: local-tts
 description: >-
   Free text to speech that runs on this machine (CPU only, no API key): turns a script into natural-sounding
-  English speech in a chosen persona (excited explainer, confident presenter, calm narrator, warm storyteller,
-  brisk announcer, or one tuned to order), with exact pauses, the time of every word, captions (VTT, SRT),
-  cue times for syncing narration to video, and automatic checks that the audio says what the script says.
+  English narration or multi-speaker dialogue. Includes teaching and conversational pacing, selectable
+  personas, pronunciation preflight, exact pauses, word times, speaker captions (VTT, SRT), video sync
+  cues and automatic audio checks.
   Use it whenever the user wants text read aloud, a voiceover or narration for a video, demo, slide deck or
   podcast, an audio version of written text, speech in a particular tone or character, subtitles timed to
   speech, or narration that has to hit specific moments in a video, even if they never say "TTS".
@@ -17,9 +17,8 @@ Kokoro-82M (Apache-2.0) on ONNX Runtime, driven by TypeScript that Node runs dir
 Needs Node 22.18 or newer, 0.5 GB of disk and 0.7 to 1.4 GB of free memory, depending on the length of the
 script. English only, American and British.
 
-**You cannot hear the audio.** `check.ts` proves the words, the timing and the levels, and measures the
-delivery. Whether a voice is pleasant is for a person to judge: say so when you hand a clip over, and give
-them the preview page to listen to.
+Use `check.ts` to compare the recognised words, timing, levels and delivery. Recognition can miss a
+wrong pronunciation. Give the listener the preview page to judge the sound.
 
 Paths below are relative to this skill's folder. Every script prints its options with `--help`.
 
@@ -34,6 +33,24 @@ overrides), then speaks a test sentence and recognises it. Allow it a few minute
 timeout or run it in the background. Running it again is harmless (two seconds when everything is there)
 and continues an interrupted download. Run it again after updating the skill: a newer version may need one
 more file, and `say.ts` stops with that instruction until it is there.
+
+## Check the reading before a long take
+
+For names, technical terms or dialogue, run preflight with the same voice, cast and pronunciation options
+as the final take. Omit `--out` for a fast text scan without loading a neural model.
+
+```bash
+node scripts/preflight.ts --script lesson.txt --persona patient-teacher --out out/sample.wav
+```
+
+Review guessed words and alternate readings in context. With `--out`, preflight renders up to three
+excerpts (34 words total), skips timeline padding and runs `check.ts`. See `sample.json` for all
+findings, including words outside the sample, and `sample.check.json` for the audio checks. A pass
+covers only the excerpt. Check the final WAV too.
+
+For recurring names pass `--lexicon names.json` to both commands. Map exact written words to respellings
+or phonemes, e.g. `{"Novalume":"Nova Loom","Zentra":"/zˈɛntɹə/"}`. An inline link wins for one
+occurrence. Use a link for a multiword name.
 
 ## Make a clip
 
@@ -71,6 +88,9 @@ the joins carry the pause that belongs there. Lay the script out the way it shou
 
 | `--persona` | Who | Voice | Words a minute |
 |---|---|---|---|
+| `patient-teacher` | a lesson with thinking time after questions | af_heart + af_bella | 157 |
+| `curious-host` | an interview with lively questions and quick replies | am_michael + am_fenrir | 197 |
+| `documentary-guide` | a measured walk through a scene | bf_emma (British) | 171 |
 | `excited-explainer` | an excited, upbeat man giving an overview of something technical | am_fenrir, wider intonation | 197 |
 | `excited-explainer-michael` | the same on a second voice | am_michael | 197 |
 | `confident-presenter` | a confident woman introducing a product | af_heart, lower, falling endings | 176 |
@@ -84,8 +104,7 @@ No voice asked for: pick the persona that fits the content, or leave `--persona`
 The voice sets the accent, whatever the script's spelling: for British English take a British one
 (`calm-narrator`, `brisk-announcer`, or `--voice bf_emma` with any persona or with none), and say which
 accent you chose.
-Each persona is a set of measurable targets (pitch, pitch range, pace, pauses, sentence endings) plus
-settings that met them on five renders in a row. `check.ts` scores a persona's clip against its targets; a
+The rates above are examples. Each persona has targets for pitch, range, pace, pauses or sentence endings. `check.ts` scores a persona's clip against its targets; a
 `MISS` is information, not a failure, and does not change the exit status. On a script of fewer than five
 sentences the measurements are noisy, so trust the settings there, not a narrow miss.
 
@@ -98,6 +117,9 @@ An explicit option wins over the persona's value. Beyond the presets:
 - Sliders on any voice: `--voice "timbre=am_michael;pitch=+0.5;range=+2;pace=+1;fall=-1"`. One step is
   about 3.8 semitones of pitch, 1.3 st of pitch range, 19 words a minute, 0.7 st lower sentence endings.
   Speech stayed intelligible within pitch ±2, range -4 to +6, pace ±4, fall ±4.
+- For lessons choose `patient-teacher` or add `--pacing teaching` to any voice. Dense sentences slow
+  down and questions get a longer pause. Use `--pacing conversational` for lighter transitions or
+  `--pacing steady` to turn off automatic variation. Explicit speeds and pauses take priority.
 - `--speed 1.1` multiplies the speaking rate (0.8 to 1.3), a persona's too. `--split-sentences --gap 0.8`
   puts the same silence after every sentence.
 - A persona that is not in the table: describe it in numbers and let `tune.ts` find the settings. It
@@ -119,8 +141,22 @@ An explicit option wins over the persona's value. Beyond the presets:
   shows every persona's targets). The tuner picks among all voices: `--gender m` or
   `--voice am_michael,am_fenrir` narrows it, and say which accent it chose. Tune on five sentences or
   more: for a shorter line, write a longer sample in the same style, tune on that, then speak the line
-  with `--persona`. The `.json` next to any clip works as a `--persona`: it carries the voice, speed and
+  with `--persona`. The `.json` next to a solo clip works as a `--persona`: it carries the voice, speed and
   gaps, and the targets `check.ts` scores against. Keep a copy of one you mean to reuse.
+
+## Dialogue
+
+Start each turn on a new line with a name, e.g. `Sam: Why does that work?` then `Ada: Try it again.`
+
+```bash
+node scripts/say.ts --script talk.txt --cast Sam=curious-host,Ada=patient-teacher --out out/talk.wav
+```
+
+For individual settings use `--cast cast.json`, e.g.
+`{"Sam":"curious-host","Ada":{"persona":"patient-teacher","speed":0.96,"gap":0.6}}`.
+Each speaker takes a persona or voice plus optional speed, gap and pacing. Inline voice and speed
+overrides end at the next turn. Reuse the cast with `--cast out/talk.json`. Captions include names by
+default (`--no-speakers` hides them). Speaker labels take no time in the audio.
 
 ## Script markup
 
@@ -169,7 +205,7 @@ engine does not, so read these lines before you hand the clip over:
   list ("Los Angeles", "Siobhan", "Nguyen") are not listed. A person may say their own name another way, so
   mention how you had a name said.
 - **Acronyms and technical terms** that are said as words are said that way however they are capitalised:
-  "JSON", "README", "YAML", "nginx", "macOS", "stdout" as "standard out" and some 130 more are in a
+  "JSON", "README", "YAML", "nginx", "macOS", "stdout" as "standard out" and over 180 more are in a
   hand-checked list, and a file name is read from it too ("config.json", "README.md"). A word in capitals
   that no dictionary has is spelled if it is short or cannot be said as written ("XHTML", "IHOP"), and
   guessed as a word if it has five letters or more and can be said ("NOVALUME", "CONCACAF"). That rule is

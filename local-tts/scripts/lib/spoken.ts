@@ -169,7 +169,10 @@ const CHEMICALS: Record<string, string> = {
   CH4: "C H four", NH3: "N H three", H2SO4: "H two S O four", R2D2: "R two D two", C3PO: "C three P O",
 };
 // Terms with a digit that the dictionary would cut in the wrong place: "IPv4" is not "ip" and "v4", "2FA" not "two fa".
-const CODES: Record<string, string> = { ipv4: "I P V four", ipv6: "I P V six", "2fa": "two F A" };
+const CODES: Record<string, string> = {
+  ipv4: "I P V four", ipv6: "I P V six", "2fa": "two F A", k8s: "K eight S", k3s: "K three S",
+  a11y: "accessibility", i18n: "internationalization", l10n: "localization",
+};
 const OPERATORS: Record<string, string> = {
   "<": "is less than", ">": "is greater than", "<=": "is less than or equal to", ">=": "is greater than or equal to",
   "=": "equals", "==": "equals", "!=": "is not equal to", "+": "plus",
@@ -444,6 +447,22 @@ export function readings(text: string, british: boolean): Reading[] {
     },
     // Decimals that end in zero, which the dictionary shortens: "3.10" is not "three point one".
     (w, i) => (/^[-−]?\d+\.\d*0$/.test(w.core) && !CURRENCY_WORDS.has(at(i + 1) ?? "") ? span(i, num(w.core)) : null),
+    // A product can be a dotted name, a possessive, or a word the tokenizer otherwise treats as prose.
+    (w, i) => {
+      if (w.core === "VS" && !w.post && /^Code(?:['’]s)?$/.test(at(i + 1) ?? "")) return span(i, "V S");
+      const product = /^(ASP\.NET|\.NET|(?:Node|Next|Vue|React|Nuxt|Three)\.js|[CF]#)(['’]s)?$/i.exec(w.core);
+      if (product) {
+        const base = product[1];
+        const say = /\.net$/i.test(base) ? (base.length > 4 ? "A S P dot net" : "dot net")
+          : base.endsWith("#") ? base[0].toUpperCase() + " sharp" : base.slice(0, -3) + " dot JS";
+        return span(i, say + (product[2] ? "'s" : ""));
+      }
+      const uuid = /^uuidv([1-8])$/i.exec(w.core);
+      if (uuid) return span(i, `UUID version ${ONES[+uuid[1]]}`);
+      const version = /^v(\d{1,3})$/.exec(w.core);
+      if (version) return span(i, "version " + cardinal(+version[1]));
+      return null;
+    },
     // IP addresses, versions, and dotted file and domain names.
     (w, i) => {
       const c = w.core;
@@ -501,8 +520,8 @@ export function readings(text: string, british: boolean): Reading[] {
     // Symbols.
     (w, i) => {
       const c = w.core;
-      if (c in CHEMICALS) return span(i, CHEMICALS[c]);
-      if (c.toLowerCase() in CODES) return span(i, CODES[c.toLowerCase()]);
+      if (Object.hasOwn(CHEMICALS, c)) return span(i, CHEMICALS[c]);
+      if (Object.hasOwn(CODES, c.toLowerCase())) return span(i, CODES[c.toLowerCase()]);
       let m = /^#(\d+)$/.exec(c);
       if (m) return span(i, `number ${m[1]}`);
       if (/^[A-G]#$/.test(c)) return span(i, `${c[0]} sharp`);

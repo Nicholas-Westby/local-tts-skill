@@ -340,7 +340,7 @@ export function describer(lexicon: Record<string, string>): Describer {
     let left = i - 1;
     while (left >= from && SKIPPED.has(classAt(left))) left--;
     // "you just read", "you once read" and "you never read" are as often the past
-    if (lower(left) !== "you" || tokens.slice(left + 1, i).some((t) => /^(?:just|once|ever|never|already)$/i.test(t))) return false;
+    if (!/^(?:you|we|i|they)$/.test(lower(left)) || tokens.slice(left + 1, i).some((t) => /^(?:just|once|ever|never|already)$/i.test(t))) return false;
     // "many of you read it" is said of others, and "as if you read it" of nothing that is done
     if (lower(left - 1) === "of" || (/^(?:if|though)$/.test(lower(left - 1)) && lower(left - 2) === "as")) return false;
     let right = i + 1;
@@ -363,6 +363,7 @@ export function describer(lexicon: Record<string, string>): Describer {
       const next = lower(j + 1);
       if (OFTEN.has(lower(j)) || (/^(?:every|each)$/.test(lower(j)) && TIMES.test(next)) || (/^(?:once|twice|times)$/.test(lower(j)) && /^(?:a|per)$/.test(next))) return true;
     }
+    if (lower(left) !== "you") return false; // only an explicit habit settles "I read", "we read", "they read"
     // A thing done, in the present: "merge", "decide", and "check the diff" but not "its summary and review".
     const does = (s: typeof here, j: number, after: boolean) => {
       while (j < s.to && SKIPPED.has(s.classAt(j))) j++;
@@ -474,6 +475,22 @@ export class Chooser {
     if (DOES.has(key) && isButton(tokens, i)) second = true;
     const after = beside(tokens, i, 1);
     const next = lowerAt(tokens, after);
+    const before = beside(tokens, i, -1);
+    const prev = lowerAt(tokens, before);
+    // Strong local evidence can outweigh the topic of the whole sentence, especially when both
+    // senses occur together ("Lead paint can lead to poisoning").
+    if (key === "lead") {
+      if (/^(?:pipes?|paint|poisoning|solder|dust|exposure|contamination|toxicity|levels?|ore|smelting)$/.test(next)) second = false;
+      if (/^(?:roles?|singers?|guitarists?|actors?|actresses|engineers?|developers?|designer|author|investigator|story|vocalist|times?)$/.test(next)
+          || (next === "of" && /^(?:a|the|their|our|his|her)$/.test(prev))
+          || (next === "to" && /^(?:can|could|will|would|may|might|must|should|to|often|also)$/.test(prev))) second = true;
+    }
+    if (key === "object" && /^(?:storage|stores?|oriented|models?|literals?|properties|keys|references?|types?)$/.test(next)) second = false;
+    if (key === "read" && /^(?:a|the|one|each|per|every|first|last|next|second|this|that|another|database|disk|cache)$/.test(prev)
+        && /^(?:fails?|failed|succeeds?|succeeded|returns?|returned|takes?|took|was|is|costs?|operations?|replicas?|requests?|permissions?|access|paths?|latency)$/.test(next)) second = true;
+    // "Export, and you're done." A standalone command followed by its result.
+    if (DOES.has(key) && (before < 0 || ENDS_SENTENCE.test(prev)) && next === "," && lowerAt(tokens, after + 1) === "and"
+        && /^you(?:['’](?:re|ll|ve))?$/.test(lowerAt(tokens, after + 2))) second = true;
     const blowsFrom = (next === "from" || next === "out") && tokens.slice(after + 1, after + 5).some((token) => COMPASS.test(token.toLowerCase()));
     if ((key === "wind" || key === "winds") && (BLOWS.test(next) || blowsFrom)) second = false;
     const [chosen, other] = second ? [entry.readings[1], entry.readings[0]] : entry.readings;

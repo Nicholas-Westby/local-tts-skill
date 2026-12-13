@@ -46,7 +46,7 @@ try {
   const sidecarPath = wav.replace(/\.wav$/, ".json");
   const sidecar: Sidecar = existsSync(sidecarPath) ? JSON.parse(readFileSync(sidecarPath, "utf8")) : {};
   // A clip's own script keeps its [word](/phonemes/) markup, so a word is compared as it was meant to sound.
-  const text = args.text ?? (sidecar.script === undefined ? sidecar.text : plainText(parse(sidecar.script)));
+  const text = args.text ?? sidecar.spoken ?? (sidecar.script === undefined ? sidecar.text : plainText(parse(sidecar.script)));
   if (!text) fail(`no text to check against: pass --text, or keep ${sidecarPath} next to the WAV`);
   if (args.text !== undefined && args.text !== sidecar.text) sidecar.words = sidecar.segments = sidecar.cues = sidecar.fit = undefined; // the times belong to another text
 

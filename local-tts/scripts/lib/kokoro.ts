@@ -124,6 +124,18 @@ function layout(texts: string[]): { flat: string; breaks: Map<number, Break>; co
   return { flat: lines.join(" "), breaks, counts };
 }
 
+/** Rejoin already resolved segments without running the dictionaries again. */
+export function joinReadings(texts: string[], parts: G2PToken[][]): Reading {
+  const { breaks, counts } = layout(texts);
+  const tokens: G2PToken[] = [];
+  for (const part of parts) {
+    if (tokens.length) tokens[tokens.length - 1] = { ...tokens[tokens.length - 1], whitespace: " " };
+    for (const token of part) tokens.push(token);
+  }
+  if (tokens.length) tokens[tokens.length - 1] = { ...tokens[tokens.length - 1], whitespace: "" };
+  return { tokens, breaks, counts };
+}
+
 /** The texts `from` up to `to` of a reading, as a reading of their own. */
 export function partOf(reading: Reading, from: number, to: number): Reading {
   const sum = (counts: number[]) => counts.reduce((a, b) => a + b, 0);
@@ -237,7 +249,7 @@ function indexVoices(path: string): Map<string, { offset: number; bytes: number 
 export class Kokoro {
   readonly precision: Precision;
   readonly threads: number;
-  private session: Session;
+  private session: Session | undefined;
   private vocab: Record<string, number>;
   private voicesPath: string;
   private voiceIndex: Map<string, { offset: number; bytes: number }>;
@@ -245,7 +257,7 @@ export class Kokoro {
   private sliders: Float32Array | undefined;
   private g2p = new Map<boolean, Promise<G2P>>();
 
-  private constructor(session: Session, precision: Precision, threads: number) {
+  private constructor(session: Session | undefined, precision: Precision, threads: number) {
     this.session = session;
     this.precision = precision;
     this.threads = threads;
@@ -254,11 +266,13 @@ export class Kokoro {
     this.voiceIndex = indexVoices(this.voicesPath);
   }
 
-  static async load(options: { precision?: Precision; threads?: number } = {}): Promise<Kokoro> {
+  static async load(options: { precision?: Precision; threads?: number; textOnly?: boolean } = {}): Promise<Kokoro> {
     const precision = options.precision ?? "fp32";
-    if (!(precision in MODEL_FILES)) throw new Error(`unknown precision "${precision}": use fp32 or int8`);
+    if (!Object.hasOwn(MODEL_FILES, precision)) throw new Error(`unknown precision "${precision}": use fp32 or int8`);
+    if (options.threads !== undefined && (!Number.isInteger(options.threads) || options.threads < 1)) throw new Error("--threads needs a positive integer");
     // On a single thread the 8-bit model returns no audio at all (NaN, ONNX Runtime 1.30 and 1.31 on ARM): give it two.
     const threads = Math.max(options.threads ?? defaultThreads(), precision === "int8" ? 2 : 1);
+    if (options.textOnly) return new Kokoro(undefined, precision, threads);
     const file = modelFile(MODEL_FILES[precision], precision === "int8" ? "--int8" : "");
     return new Kokoro(await openSession(file, threads), precision, threads);
   }
@@ -296,11 +310,12 @@ export class Kokoro {
     const parts = spec.split("+").map((part) => {
       const [name, weight] = part.split("*").map((s) => s.trim());
       const w = weight === undefined ? 1 : Number(weight);
-      if (!Number.isFinite(w)) throw new Error(`voice spec "${spec}": "${weight}" is not a number`);
+      if (!Number.isFinite(w) || w < 0) throw new Error(`voice spec "${spec}": invalid weight "${weight}"`);
       return { pack: this.preset(name), w };
     });
-    if (parts.length === 1) return parts[0].pack;
     const total = parts.reduce((sum, p) => sum + p.w, 0);
+    if (!total || !Number.isFinite(total)) throw new Error(`voice spec "${spec}": weights must have a positive finite sum`);
+    if (parts.length === 1) return parts[0].pack;
     const out = new Float32Array(MAX_TOKENS * ROW);
     for (const { pack, w } of parts) for (let i = 0; i < out.length; i++) out[i] += (pack[i] * w) / total;
     return out;
@@ -330,7 +345,12 @@ export class Kokoro {
   style(spec: string): Float32Array {
     const cached = this.packs.get(spec);
     if (cached) return cached;
-    if (!spec.includes("=")) return this.blend(spec);
+    if (!spec.includes("=")) {
+      const pack = this.blend(spec);
+      if (this.packs.size > 80) this.packs.clear();
+      this.packs.set(spec, pack);
+      return pack;
+    }
     const fields = parseFields(spec);
     const unknown = Object.keys(fields).filter((k) => k !== "timbre" && k !== "prosody" && !SLIDERS.includes(k as Slider));
     if (unknown.length) throw new Error(`voice spec "${spec}": unknown field ${unknown.join(", ")} (use timbre, prosody, ${SLIDERS.join(", ")})`);
@@ -426,6 +446,8 @@ export class Kokoro {
 
   /** One call of the model: the audio and the time of every word in it. */
   private async run(tokens: G2PToken[], pack: Float32Array, speed: number): Promise<Piece> {
+    if (!this.session) throw new Error("load Kokoro without textOnly to synthesize speech");
+    if (!Number.isFinite(speed) || speed <= 0) throw new Error("speed must be positive");
     const space = this.vocab[" "];
     const ids: number[] = [];
     const spans: [number, number][] = [];

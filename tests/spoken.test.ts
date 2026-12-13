@@ -99,7 +99,7 @@ table("clock times and ratios", [
 
 table("dotted names, versions and addresses", [
   ["The server runs Node.js.", [["Node.js", "Node dot JS"]]],
-  ["It targets .NET and ASP.NET.", [[".NET", "dot net"], ["ASP.NET", "ASP dot net"]]],
+  ["It targets .NET and ASP.NET.", [[".NET", "dot net"], ["ASP.NET", "A S P dot net"]]],
   ["Visit example.com or www.example.com today.", [["example.com", "example dot com"], ["www.example.com", "W W W dot example dot com"]]],
   ["Go to https://example.com/docs for more.", [["https://example.com/docs", "example dot com slash docs"]]],
   ["Read the guide at docs.python.org.", [["docs.python.org", "docs dot python dot org"]]],
@@ -318,3 +318,11 @@ test("a 5,000-word script takes a few milliseconds", () => {
   readings("1".repeat(50000) + " " + "a.".repeat(20000) + " " + ":9".repeat(20000), false);
   assert.ok(performance.now() - t2 < 100, "pathological input");
 });
+
+table("product names in context and alphanumeric shortcuts", [
+  ["Try VS Code with ASP.NET's C# tools.", [["VS", "V S"], ["ASP.NET's", "A S P dot net's"], ["C#", "C sharp"]]],
+  ["We ship Vue.js, Next.js and Three.js.", [["Vue.js", "Vue dot JS"], ["Next.js", "Next dot JS"], ["Three.js", "Three dot JS"]]],
+  ["K8s uses UUIDv7 in v12.", [["K8s", "K eight S"], ["UUIDv7", "UUID version seven"], ["v12", "version twelve"]]],
+  ["Review a11y, i18n and l10n.", [["a11y", "accessibility"], ["i18n", "internationalization"], ["l10n", "localization"]]],
+  ["Try [VS](=versus) Code and [.NET](=the framework).", []],
+]);

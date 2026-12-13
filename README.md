@@ -9,6 +9,10 @@ highlighted as it is spoken).
 
 | Example | Made with | Audio |
 |---|---|---|
+| Patient teacher | `--persona patient-teacher` | [mp3](docs/audio/patient-teacher.mp3), 20 s |
+| Curious host | `--persona curious-host` | [mp3](docs/audio/curious-host.mp3), 13 s |
+| Documentary guide | `--persona documentary-guide` | [mp3](docs/audio/documentary-guide.mp3), 14 s |
+| A conversation about keys | `--cast Sam=curious-host,Ada=patient-teacher` | [mp3](docs/audio/conversation.mp3), 19 s |
 | Excited explainer | `--persona excited-explainer` | [mp3](docs/audio/excited-explainer.mp3), 19 s |
 | Confident presenter | `--persona confident-presenter` | [mp3](docs/audio/confident-presenter.mp3), 14 s |
 | Calm narrator | `--persona calm-narrator` | [mp3](docs/audio/calm-narrator.mp3), 16 s |
@@ -17,19 +21,23 @@ highlighted as it is spoken).
 | Narration timed to video | `{at:8.5}` marks in the script, each hit within 1 ms | [mp3](docs/audio/timed-to-video.mp3), 15 s |
 | Two voices in one clip | `{voice:NAME}` in the script | [mp3](docs/audio/two-voices.mp3), 7 s |
 
-The examples were chosen by measurement, not by ear: each passed the skill's own checks (a speech recogniser
-heard every word, word times sit on the sound, loudness on target, the persona's delivery targets met), and
-two models that predict how listeners rate speech (UTMOS, SCOREQ) put all seven between 4.0 and 4.6 out of
-5, where robotic or damaged audio scores under 3.5. The assistant that built this cannot hear. The scripts are in [`examples/`](examples); `node examples/build.ts`
-renders them again and rebuilds the page, which GitHub Pages serves from `docs/` on the main branch.
+All eleven examples passed the local checks for recognised words, timing and loudness. Each solo persona
+also met its delivery targets on the example. Two models that predict how listeners rate speech (UTMOS
+and SCOREQ) scored the original seven examples between 4.0 and 4.6 out of 5. Listen to judge the voices
+for yourself. The scripts are in [`examples/`](examples). Run `node examples/build.ts` to render missing
+takes and rebuild the page served by GitHub Pages from `docs/` on the main branch.
 
 ## What it does
 
 - **Speech**: Kokoro-82M on ONNX Runtime. About 5 times faster than real time on four CPU threads, in 0.7 GB
   of memory for a single line and 1.2 to 1.4 GB for long scripts. An 8-bit model file is twice as fast in 0.5 to
   0.9 GB, but quality models rate its audio clearly lower, so it is a fallback.
-- **Direction**: eight personas, 28 English voices, four sliders (pitch, pitch range, pace, sentence
+- **Direction**: eleven personas, 28 English voices, four sliders (pitch, pitch range, pace, sentence
   endings), and a tuner that finds settings for a delivery you describe in numbers.
+- **Dialogue** uses a cast of named speakers. Each keeps their own voice, speed and phrasing. Speaker names
+  appear in captions and the preview, and stay out of the audio.
+- **Preflight** checks pronunciation choices across the script. Optionally render and check a short sample
+  of the trickiest lines before committing to a long take.
 - **Script markup**: exact pauses, emphasis, named cues, voice changes, pronunciation from phonemes or
   from other words.
 - **Long scripts**: a script of any length is spoken in pieces that end where a paragraph or a sentence ends,
@@ -72,18 +80,47 @@ node local-tts/scripts/captions.ts out/plan.wav --format srt --out out/plan.srt
 node local-tts/scripts/preview.ts out/plan.wav      # out/plan.html: listen, with live captions
 ```
 
+### Check a lesson before recording
+
+```bash
+node local-tts/scripts/preflight.ts --script examples/patient-teacher.txt --persona patient-teacher --out out/sample.wav
+```
+
+Omit `--out` for a text-only scan without loading either neural model. With `--out`, preflight selects up
+to 34 words in context, writes the full findings to `out/sample.json` and checks the excerpt against the
+script in `out/sample.check.json`. Review the alternatives for words such as “lead” and “read” even on
+a pass. A recogniser can spell either pronunciation the same way.
+
+For a recurring name, save a JSON file such as `{"Novalume": "Nova Loom"}` and give both `preflight.ts` and
+`say.ts` the same `--lexicon names.json`. A local `[Novalume](=Nova Bloom)` takes precedence. Captions
+keep the written name. Use `--pacing teaching` with any voice to slow down dense sentences and leave
+more time after questions. The `patient-teacher` preset includes this automatically.
+
+### Record a conversation
+
+```bash
+node local-tts/scripts/say.ts --script examples/conversation.txt --cast Sam=curious-host,Ada=patient-teacher --out out/talk.wav
+node local-tts/scripts/check.ts out/talk.wav
+node local-tts/scripts/captions.ts out/talk.wav --format vtt --out out/talk.vtt
+```
+
+Start turns with `Sam:` and `Ada:` on new lines. For individual control use `--cast cast.json` with
+`{"Sam":"curious-host","Ada":{"persona":"patient-teacher","speed":0.95,"gap":0.6}}`.
+Save the cast for the next episode or reuse `--cast out/talk.json`. The same cast works in preflight.
+
 Every script answers `--help`. [`local-tts/SKILL.md`](local-tts/SKILL.md) is the manual Claude reads;
 [`references/api.md`](local-tts/references/api.md) shows how to call the library from a program.
 
 ## How it was tested
 
-- 68 automated tests: `npm install && npm test` (the ones that speak need `setup.ts` first).
+- Run `npm install && npm test` after `setup.ts`. Tests cover both English accents, cast and caption alignment,
+  preflight sampling, timing, voice balance and the full synthesis and recognition pipeline.
 - The text-to-phoneme code is a port of the Python original (misaki): with the additions below switched
   off, 99.65% of 18,051 words come out identical. The pitch tracker matches Praat frame for frame on 58
   clips (largest difference 0.06 Hz).
 - Words with two readings: two agents wrote 300 short scripts without knowing what they were for, and a
-  third labelled the 292 such words in them. Nobody opened the scripts until the model was final. This
-  version read 95.2% of them right, the first release 87.7%, the Python original with its part-of-speech
+  third labelled the 292 such words in them. Nobody opened the scripts until the model was final. The model in
+  that evaluation read 95.2% of them right, the first release 87.7%, the Python original with its part-of-speech
   tagger 92.8%. Twelve of the fourteen misses were in software tutorials, sports recaps, product explainers
   and craft how-tos: a command on its own ("Export, and you're ready"), "a lead of six minutes". An earlier
   test of the same kind gave 94.5%. That is why every choice is listed for Claude to check.
@@ -119,7 +156,7 @@ Every script answers `--help`. [`local-tts/SKILL.md`](local-tts/SKILL.md) is the
   surnames only seven are guessed.
 - Acronyms and technical terms: until this version "README" and "YAML" in capitals were spelled letter by
   letter, "config.json" was said with the name Jason, "macOS" as "mack-oss" and "AES-256" as "eyes two
-  fifty-six". 142 terms are in a hand-checked table now ("JSON", "nginx", "LDAP", "stdout" as "standard
+  fifty-six". The hand-checked table now contains 188 terms ("JSON", "nginx", "LDAP", "stdout" as "standard
   out"), for any capitals and for file names. A word in capitals that no dictionary has was always spelled;
   one of five letters or more that can be said as written now goes to the guesser. "Can be said" is a test
   of the word's letter groups against those of the dictionary's words: it passes 106 of the dictionary's
@@ -165,11 +202,13 @@ Every script answers `--help`. [`local-tts/SKILL.md`](local-tts/SKILL.md) is the
   phrase. The longest there is now the model's own 0.4 s (0.54 s in any clip measured, with the slowest
   voice), paragraph pauses are within 25 ms of what was asked, and `check.ts` warns about any silence of
   0.6 s or more where the script has no punctuation.
-- Sentence pauses: three personas pause after every sentence. In the 600 scripts above the first release
+- Sentence pauses: the original three presets with fixed sentence gaps were tested separately. In the 600 scripts above the first release
   would have put 23 of those pauses inside a sentence (after "Mr.", "St.", an initial, "4 p.m." before
   "Saturday"), and subtitles broke there too. This version puts none there, agrees with the old rule on the
   other 6,258 sentence ends, and misses two ("form an X. Slide your hook").
-- Every persona met all of its delivery targets on five renders out of five.
+- In the original evaluation, each of the eight presets met its delivery targets on five renders out of
+  five. The new teacher, host and guide samples measured 157, 197 and 171 words per minute respectively.
+  Measurements depend on the script and vary slightly between renders.
 - Fresh Claude agents that had only the skill folder did ten tasks with it, among them a voiceover with
   subtitles, narration fitted to moments in a video, a persona made to order, an ad of exactly 30 seconds
   and a server with 1 GB of memory. What they tripped over was fixed after each round; the last four tasks
@@ -245,6 +284,6 @@ Built on:
 - The pitch tracker implements Paul Boersma's autocorrelation method (1993) and was checked against
   [Praat](https://www.praat.org) (Boersma and Weenink), run through Parselmouth. Loudness follows
   ITU-R BS.1770.
-- The examples were screened with UTMOS (Saeki et al., 2022) and SCOREQ (Ragano et al., 2024).
+- The original seven examples were screened with UTMOS (Saeki et al., 2022) and SCOREQ (Ragano et al., 2024).
 
 The models, dictionaries and npm packages are downloaded by `setup.ts`; none of them is stored here.

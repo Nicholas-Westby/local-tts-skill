@@ -22,6 +22,10 @@ const docs = fileURLToPath(new URL("../docs/", import.meta.url));
 
 /** `options` are passed to say.ts; `note` is what the clip shows off. */
 const EXAMPLES: { name: string; title: string; options: string[]; note: string }[] = [
+  { name: "patient-teacher", title: "Patient teacher", options: ["--persona", "patient-teacher"], note: "a lesson on caching with time to think after questions" },
+  { name: "curious-host", title: "Curious host", options: ["--persona", "curious-host"], note: "an interviewer following a surprising idea" },
+  { name: "documentary-guide", title: "Documentary guide", options: ["--persona", "documentary-guide"], note: "a British guide following the salmon run" },
+  { name: "conversation", title: "A conversation about keys", options: ["--cast", "Sam=curious-host,Ada=patient-teacher"], note: "two speakers with their own pace and delivery" },
   { name: "excited-explainer", title: "Excited explainer", options: ["--persona", "excited-explainer"], note: "an excited man giving an overview of something technical" },
   { name: "confident-presenter", title: "Confident presenter", options: ["--persona", "confident-presenter"], note: "a confident woman introducing a product" },
   { name: "calm-narrator", title: "Calm narrator", options: ["--persona", "calm-narrator"], note: "a calm narrator setting a scene" },
@@ -86,6 +90,7 @@ for (const example of EXAMPLES) {
     duration: audio.length / sampleRate,
     peaks: peaksOf(audio),
     words: sidecar.words,
+    segments: sidecar.segments,
     cues: sidecar.cues,
     script: sidecar.script,
   });

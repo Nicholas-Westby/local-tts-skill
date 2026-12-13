@@ -22,11 +22,12 @@ try {
     const duration = audio.length / sampleRate;
     return {
       title: basename(wav),
-      about: [sidecar.persona, sidecar.voice && `voice ${sidecar.voice}`, `${duration.toFixed(1)} s`].filter(Boolean).join(" · "),
+      about: [sidecar.persona, sidecar.cast ? Object.keys(sidecar.cast).join(" & ") : sidecar.voice && `voice ${sidecar.voice}`, `${duration.toFixed(1)} s`].filter(Boolean).join(" · "),
       src: `data:audio/wav;base64,${readFileSync(wav).toString("base64")}`,
       duration,
       peaks: peaksOf(audio),
       words: sidecar.words ?? [],
+      segments: sidecar.segments,
       cues: sidecar.cues ?? [],
       script: sidecar.script,
     };

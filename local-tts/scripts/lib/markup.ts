@@ -18,7 +18,8 @@
 // full stop as well), or a line before a list item.
 // Such a line is a segment of its own that ends a line: the engine reads it as a sentence, and a pause follows.
 
-const DIRECTIVE = /\{(cue|emph|pause|speed|voice|break|at)(?::([^{}]*))?\}/g;
+import type { G2PToken } from "./g2p.ts";
+const DIRECTIVE = /\{(cue|emph|pause|speed|voice|speaker|break|at)(?::([^{}]*))?\}/g;
 const LINK = /\[([^\]]+)\]\(([^)]*)\)/g;
 const BULLET = /^[-*•–—]\s+/;
 const NUMBERED = /^\(?\d{1,3}[.)]\s+/;
@@ -31,8 +32,14 @@ export interface Segment {
   text: string;
   speed?: number;
   voice?: string;
+  speaker?: string;
+  /** An automatic beat after this line. An explicit pause always wins. */
+  gapAfter?: number;
+  /** The script's reading, frozen before pace changes or sampling can remove context. */
+  tokens?: G2PToken[];
   /** Seconds of silence asked for before this segment. */
   pauseBefore: number;
+  explicitPause?: boolean;
   /** [name, index of the word within this segment] */
   cues: [string, number][];
   /** Target start time of this segment's first word, from {at:T}. */
@@ -125,6 +132,7 @@ export function readLines(source: string): string {
 function number(kind: string, arg: string): number {
   const value = Number(arg);
   if (arg === "" || !Number.isFinite(value)) throw new Error(`{${kind}:${arg}} needs a number, for example {${kind}:0.5}`);
+  if (value < 0 || (kind === "speed" && value === 0)) throw new Error(`invalid {${kind}:${arg}}`);
   return value;
 }
 
@@ -133,7 +141,9 @@ export function parse(source: string): Script {
   const segments: Segment[] = [];
   let speed: number | undefined;
   let voice: string | undefined;
+  let speaker: string | undefined;
   let pendingPause = 0;
+  let explicitPause = false;
   let pendingAt: number | undefined;
   const pendingCues: string[] = []; // waiting for the next spoken word
   let buffer: string[] = [];
@@ -152,8 +162,9 @@ export function parse(source: string): Script {
       const n = splitWords(text).length;
       // a cue placed after the last word of a segment belongs to the next segment's first word
       pendingCues.push(...cues.filter(([, i]) => i >= n).map(([name]) => name));
-      segments.push({ text, speed, voice, pauseBefore: pendingPause, cues: cues.filter(([, i]) => i < n), at: pendingAt, ends: ends ?? (/\n\s*$/.test(joined) ? "line" : undefined) });
+      segments.push({ text, speed, voice, speaker, pauseBefore: pendingPause, explicitPause, cues: cues.filter(([, i]) => i < n), at: pendingAt, ends: ends ?? (/\n\s*$/.test(joined) ? "line" : undefined) });
       pendingPause = 0;
+      explicitPause = false;
       pendingAt = undefined;
     } else {
       pendingCues.push(...cues.map(([name]) => name));
@@ -187,8 +198,14 @@ export function parse(source: string): Script {
       cues.push([EMPH, wordCount()]);
     } else {
       flush();
-      if (kind === "pause") pendingPause += number(kind, arg);
-      else if (kind === "speed") speed = arg ? number(kind, arg) : undefined;
+      if (kind === "pause") {
+        pendingPause += number(kind, arg);
+        explicitPause = true;
+      } else if (kind === "speaker") {
+        if (!arg) throw new Error("{speaker} needs a name from the cast");
+        speaker = arg;
+        speed = voice = undefined; // overrides are local to this turn
+      } else if (kind === "speed") speed = arg ? number(kind, arg) : undefined;
       else if (kind === "voice") voice = arg || undefined;
       else if (kind === "at") pendingAt = number(kind, arg);
     }
@@ -228,7 +245,7 @@ export function splitSentences(script: Script, endsSentence: (segment: number, w
       const n = splitWords(text).length;
       const own = segment.cues.filter(([, i]) => i >= offset && i < offset + n).map(([name, i]): [string, number] => [name, i - offset]);
       offset += n;
-      return { ...segment, text, pauseBefore: k === 0 ? segment.pauseBefore : 0, cues: own, at: k === 0 ? segment.at : undefined, ends };
+      return { ...segment, text, pauseBefore: k === 0 ? segment.pauseBefore : 0, explicitPause: k === 0 && segment.explicitPause, cues: own, at: k === 0 ? segment.at : undefined, ends };
     });
   });
   return { ...script, segments };

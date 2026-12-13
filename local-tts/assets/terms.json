@@ -36,13 +36,28 @@
     "ux": "jˌuˈɛks", "varchar": "vˈɑɹʧˌɑɹ", "vercel": "vəɹsˈɛl", "vite": "vˈit",
     "vlan": "vˈilˌæn", "voip": "vˈYp", "wasm": "wˈɑzəm", "wav": "wˈAv",
     "webhook": "wˈɛbhˌʊk", "websocket": "wˈɛbsˌɑkət", "wlan": "dˈʌbᵊljulˌæn", "yagni": "jˈæɡni",
-    "yaml": "jˈæmᵊl", "yml": "jˈæmᵊl"
+    "yaml": "jˈæmᵊl", "yml": "jˈæmᵊl",
+    "SHA": "ʃˈɑ", "WAF": "wˈæf", "airbnb": "ˌɛɹbˌiɛnbˈi", "angularjs": "ˌæŋɡjələɹʤˌAˈɛs",
+    "atlassian": "ætlˈæsiən", "cloudflare": "klˈWdflˌɛɹ", "contentful": "kˈɑntɛntfəl", "costco": "kˈɔstkˌO",
+    "databricks": "dˈAɾəbɹˌɪks", "devops": "dˌɛvˈɑps", "devsecops": "dˌɛvsɛkˈɑps", "django": "ʤˈæŋɡO",
+    "dotnet": "dˌɑtnˈɛt", "duolingo": "dˌuOlˈɪŋɡO", "fedex": "fˈɛdˌɛks", "figma": "fˈɪɡmə",
+    "github": "ɡˈɪthˌʌb", "gitlab": "ɡˈɪtlˌæb", "gradle": "ɡɹˈAdᵊl", "grafana": "ɡɹəfˈɑnə",
+    "graphiql": "ɡɹˈæfɪkəl", "intellij": "ɪntˌɛliʤˈA", "iphone": "ˈIfˌOn", "jetbrains": "ʤˈɛtbɹˌAnz",
+    "linkedin": "lˌɪŋktˈɪn", "mongodb": "mˌɑŋɡOdˌibˈi", "npm": "ˌɛnpˌiˈɛm", "nuget": "nˈuɡˌɛt",
+    "nuxt": "nˈʌkst", "pnpm": "pˌiˌɛnpˌiˈɛm", "podman": "pˈɑdmˌæn", "protobuf": "pɹˈOɾObˌʌf",
+    "pycharm": "pˈIʧˌɑɹm", "shopify": "ʃˈɑpɪfˌI", "spacex": "spˌAsˈɛks", "splunk": "splˈʌŋk",
+    "spotify": "spˈɑɾəfˌI", "teamcity": "tˈimsˌɪɾi", "techcrunch": "tˈɛkkɹˌʌnʧ", "tiktok": "tˈɪktˌɑk",
+    "typescript": "tˈIpskɹˌɪpt", "umbraco": "ʌmbɹˈɑkO", "vimeo": "vˈɪmiˌO", "vscode": "vˌiˌɛskˈOd",
+    "vue": "vjˈu", "webstorm": "wˈɛbstˌɔɹm"
   },
   "gb": {
     "bson": "bˈiːsˌɒn", "fastapi": "fˌɑːstˌApˌiːˈI", "filesystem": "fˈIlsɪstɪm", "geojson": "ʤˌiːQʤˈAsˌɒn",
     "graphql": "ɡɹˌɑːfkjˌuːˈɛl", "json": "ʤˈAsˌɒn", "kubernetes": "kˌuːbənˈɛtiːz", "mysql": "mˌIsˈiːkwᵊl",
     "ndjson": "ˌɛndˌiːʤˈAsˌɒn", "nginx": "ˈɛnʤɪnɛks", "nosql": "nˌQsˈiːkwᵊl", "oauth": "ˈQɔːθ",
     "owasp": "ˈQwɒsp", "sata": "sˈatə", "stderr": "stˈandəd ˈɛɹə", "submodule": "sˈʌbmɒdjuːl",
-    "systemd": "sˈɪstɪmdiː", "websocket": "wˈɛbsɒkɪt", "wlan": "dˈʌbᵊljuːlan"
+    "systemd": "sˈɪstɪmdiː", "websocket": "wˈɛbsɒkɪt", "wlan": "dˈʌbᵊljuːlan",
+    "airbnb": "ˌɛəbˌiːɛnbˈiː", "angularjs": "ˌaŋɡjələʤˌAˈɛs", "cloudflare": "klˈWdflˌɛə", "contentful": "kˈɒntɛntfəl",
+    "databricks": "dˈAtəbɹˌɪks", "nuget": "njˈuːɡɛt", "podman": "pˈɒdmˌan", "spotify": "spˈɒtɪfˌI",
+    "teamcity": "tˈiːmsˌɪti"
   }
 }

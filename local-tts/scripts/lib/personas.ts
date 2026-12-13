@@ -21,6 +21,7 @@ export interface TargetSet {
   who: string;
   targets: Target[];
 }
+export type Pacing = "steady" | "teaching" | "conversational";
 export interface Preset {
   targets: string;
   about: string;
@@ -29,6 +30,7 @@ export interface Preset {
   gap?: number;
   /** Synthesize sentence by sentence so the gap applies between sentences. */
   splitSentences?: boolean;
+  pacing?: Pacing;
 }
 
 const METRICS: Record<string, { key: Metric; name: string; unit: string }> = {
@@ -41,6 +43,36 @@ const METRICS: Record<string, { key: Metric; name: string; unit: string }> = {
 const target = (metric: keyof typeof METRICS, lo: number | null, hi: number | null, why: string): Target => ({ ...METRICS[metric], lo, hi, why });
 
 export const TARGETS: Record<string, TargetSet> = {
+  "patient-teacher": {
+    label: "Patient teacher",
+    who: "A teacher with room to think after each question",
+    targets: [
+      target("pace", 125, 165, "time to follow each step"),
+      target("pauses", 0.45, 1.1, "space for an answer without losing the thread"),
+      target("pitch", 155, 205, "a warm midrange"),
+      target("range", 8, 15, "enough movement to distinguish questions from answers"),
+    ],
+  },
+  "curious-host": {
+    label: "Curious host",
+    who: "A lively interviewer asking short, direct questions",
+    targets: [
+      target("pace", 160, 205, "keeps an interview moving"),
+      target("pitch", 105, 145, "a conversational male register"),
+      target("range", 11, 18, "expressive questions and reactions"),
+      target("pauses", 0.2, 0.65, "quick handoffs"),
+    ],
+  },
+  "documentary-guide": {
+    label: "Documentary guide",
+    who: "A British guide drawing attention to details in a scene",
+    targets: [
+      target("pace", 145, 180, "an unhurried walk through a scene"),
+      target("pitch", 155, 195, "a clear middle register"),
+      target("range", 6, 12, "subtle variation"),
+      target("fall", null, -0.5, "settled endings for observations"),
+    ],
+  },
   "excited-explainer": {
     label: "Excited explainer",
     who: "An excited man giving an overview of something technical",
@@ -94,6 +126,27 @@ export const TARGETS: Record<string, TargetSet> = {
 };
 
 export const PERSONAS: Record<string, Preset> = {
+  "patient-teacher": {
+    targets: "patient-teacher",
+    about: "af_heart with a little af_bella, a measured pace and longer beats after questions and new ideas",
+    voice: "timbre=af_heart*0.75+af_bella*0.25;pitch=-0.45;range=+1.1;pace=-2.45;fall=-1",
+    pacing: "teaching",
+    gap: 0.70,
+  },
+  "curious-host": {
+    targets: "curious-host",
+    about: "am_michael blended with am_fenrir for a quick, expressive back and forth",
+    voice: "timbre=am_michael*0.55+am_fenrir*0.45;range=+0.8;pace=-2.25",
+    pacing: "conversational",
+    gap: 0.39,
+  },
+  "documentary-guide": {
+    targets: "documentary-guide",
+    about: "bf_emma with a little more pitch movement and time to take in each observation",
+    voice: "timbre=bf_emma;pace=-1.7;range=+1.25;fall=-0.6",
+    gap: 0.62,
+    splitSentences: true,
+  },
   "excited-explainer": {
     targets: "excited-explainer",
     about: "am_fenrir, the liveliest male voice, with intonation widened two steps and pitch raised slightly",

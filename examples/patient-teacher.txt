@@ -1,0 +1,3 @@
+Why does the second request finish sooner? Think of a library. The first time you ask for a book, someone has to walk all the way to the shelf. Now imagine leaving it on the desk. That's a cache.
+
+Here's the catch. What if someone changes the book on the shelf?

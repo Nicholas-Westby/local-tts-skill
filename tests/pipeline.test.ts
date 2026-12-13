@@ -100,7 +100,7 @@ test("every persona preset meets its own targets on a script of its kind", { ski
   const kind: Record<string, string> = { "excited-explainer": "tech_overview_directed", "confident-presenter": "product_intro_directed", "calm-narrator": "calm_narrator", "warm-storyteller": "bedtime_story", "brisk-announcer": "service_update" };
   for (const [name, preset] of Object.entries(PERSONAS)) {
     const wav = join(dir, `${name}.wav`);
-    assert.equal(run("say.ts", "--script", fixture(kind[preset.targets]), "--persona", name, "--out", wav).status, 0, name);
+    assert.equal(run("say.ts", "--script", kind[preset.targets] ? fixture(kind[preset.targets]) : fileURLToPath(new URL(`../examples/${name}.txt`, import.meta.url)), "--persona", name, "--out", wav).status, 0, name);
     const report = join(dir, `${name}.report.json`);
     const checked = run("check.ts", wav, "--json", report);
     const { targets, status, wer } = JSON.parse(readFileSync(report, "utf8"));
@@ -336,14 +336,14 @@ test("the example in references/api.md runs as written", { skip }, () => {
 
 test("mistakes in the request exit with status 2 and say what is wrong", { skip }, () => {
   const out = join(dir, "never.wav");
-  assert.match(run("say.ts", "--text", "Hi.", "--persona", "pirate", "--out", out).err, /unknown persona "pirate"; choose from: excited-explainer/);
+  assert.match(run("say.ts", "--text", "Hi.", "--persona", "pirate", "--out", out).err, /unknown persona "pirate"; choose from: .*excited-explainer/);
   assert.match(run("say.ts", "--text", "Hi.", "--voice", "zz_nobody", "--out", out).err, /unknown voice "zz_nobody"/);
   assert.match(run("say.ts", "--text", "Hi.").err, /--out FILE\.wav is required/);
   assert.match(run("say.ts", "--text", "Hi {loud} there.", "--out", out).err, /unknown directive \{loud\}/);
   assert.match(run("check.ts", join(dir, "short.wav"), "--targets", "tempo=3").err, /cannot read target/);
   assert.match(run("say.ts", "--loud").err, /Unknown option '--loud' \(--help lists the options\)/);
   for (const result of [run("say.ts", "--text", "Hi."), run("say.ts", "--loud"), run("check.ts", join(dir, "missing.wav")), run("captions.ts"), run("tune.ts", "--text", "Hi.", "--out", out)]) assert.equal(result.status, 2);
-  for (const script of ["say.ts", "check.ts", "captions.ts", "preview.ts", "tune.ts", "setup.ts"]) {
+  for (const script of ["say.ts", "check.ts", "preflight.ts", "captions.ts", "preview.ts", "tune.ts", "setup.ts"]) {
     const help = run(script, "--help");
     assert.equal(help.status, 0);
     assert.match(help.out, new RegExp(`node scripts/${script.replace(".", "\\.")}`), script);
@@ -356,4 +356,76 @@ test("the 8-bit model works, even when asked for a single thread", { skip: skip 
   const said = run("say.ts", "--script", fixture("product_intro"), "--precision", "int8", "--threads", "1", "--out", wav);
   assert.equal(said.status, 0, said.err);
   assert.equal(run("check.ts", wav).status, 0);
+});
+
+test("preflight checks only the selected audio, keeps context and reports risks across the full script", { skip }, () => {
+  const wav = join(dir, "sample.wav");
+  const source = "She has {speed:0.95}read every book. " + "We went to the beach. ".repeat(12)
+    + "{at:180}The lead developer is from Novalume. {pause:15}";
+  const scan = run("preflight.ts", "--text", source, "--persona", "patient-teacher");
+  assert.equal(scan.status, 0, scan.err);
+  assert.match(scan.out, /guessed Novalume/);
+  assert.match(scan.out, /read .*past.*She has read/);
+  assert.ok(!existsSync(wav));
+  const checked = run("preflight.ts", "--text", source, "--persona", "patient-teacher", "--out", wav, "--duration", "210", "--threads", "2");
+  const data = sidecar(wav);
+  const report = JSON.parse(readFileSync(join(dir, "sample.check.json"), "utf8"));
+  assert.ok(report.heard && report.signal.duration_s < 20);
+  assert.equal(report.signal.duration_s, data.duration_s);
+  assert.equal(data.words.length, data.preflight.sample_words);
+  assert.ok(data.words.length <= 34 && data.preflight.total_words > 60);
+  assert.ok(!data.fit && !data.cues.length);
+  assert.match(data.phonemes.join(" "), /ɹˈɛd ˈɛvəɹi/);
+  assert.match(checked.out, /guessed Novalume.*sample [\d.]+s/);
+  const findings = data.preflight.findings;
+  assert.equal(data.words[findings[0].sample_word].w, "Novalume.");
+  // The recogniser may transcribe the invented brand differently. Preserve and locate that warning.
+  assert.equal(checked.status, report.status === "pass" ? 0 : report.status === "warn" ? 1 : 2);
+  for (const error of report.errors) {
+    assert.match(error.expected, /Novalume/);
+    assert.equal(error.source_word, data.preflight.total_words - 1);
+    assert.match(checked.out, /source word 71/);
+  }
+  const lexicon = join(dir, "fixed.json");
+  writeFileSync(lexicon, JSON.stringify({ Novalume: "Nova Loom" }));
+  const fixed = run("preflight.ts", "--text", source, "--persona", "patient-teacher", "--out", wav, "--lexicon", lexicon);
+  assert.equal(fixed.status, 0, fixed.err + fixed.out);
+  assert.match(fixed.out, /Novalume → Nova Loom/);
+  assert.doesNotMatch(fixed.out, /guessed Novalume/);
+  assert.equal(sidecar(wav).words.at(-1).w, "Novalume.");
+});
+
+test("a conversation keeps the cast, timing, custom pronunciations and speaker captions in sync", { skip }, () => {
+  const wav = join(dir, "cast.wav");
+  const cast = join(dir, "speakers.json");
+  const lexicon = join(dir, "names.json");
+  writeFileSync(cast, JSON.stringify({ Sam: "curious-host", Ada: { persona: "patient-teacher", speed: 0.96 } }));
+  writeFileSync(lexicon, JSON.stringify({ Novalume: "Nova Loom" }));
+  const text = "Sam: {at:0.5}Who made it?\nAda: {cue:answer}Novalume made it.\nSam: {pause:0}Thanks.";
+  const result = run("say.ts", "--text", text, "--cast", cast, "--lexicon", lexicon, "--gap", "0.65", "--out", wav);
+  assert.equal(result.status, 0, result.err);
+  const data = sidecar(wav);
+  const [a, b, c] = data.segments;
+  assert.deepEqual([a.speaker, b.speaker, c.speaker], ["Sam", "Ada", "Sam"]);
+  assert.equal(a.voice, c.voice);
+  assert.notEqual(a.voice, b.voice);
+  assert.ok(a.speed > b.speed);
+  assert.ok(Math.abs(b.start - a.end - 0.65) < 0.002);
+  assert.equal(c.start, b.end);
+  assert.ok(Math.abs(data.words[0].s - 0.5) < 0.002);
+  assert.equal(data.cues[1].word, 3);
+  assert.equal(data.words[3].w, "Novalume");
+  assert.equal(data.text, "Who made it? Novalume made it. Thanks.");
+  assert.match(data.spoken, /\[Novalume\]\(=Nova Loom\)/);
+  assert.equal(data.script, text);
+  const captions = (...options: string[]) => run("captions.ts", wav, "--format", ...options).out;
+  assert.match(captions("vtt", "--word-marks"), /<v Ada>Novalume <[\d:.]+>made <[\d:.]+>it\.<\/v>/);
+  assert.match(captions("srt"), /Ada: Novalume made it\./);
+  assert.doesNotMatch(captions("srt", "--no-speakers"), /Ada|Sam/);
+  assert.deepEqual(JSON.parse(captions("json")).words.map((w: { speaker: string }) => w.speaker), ["Sam", "Sam", "Sam", "Ada", "Ada", "Ada", "Sam"]);
+  const reuse = run("preflight.ts", "--text", text, "--cast", join(dir, "cast.json"));
+  assert.equal(reuse.status, 0, reuse.err);
+  assert.match(reuse.out, /guessed Novalume.*Ada/);
+  assert.equal(run("preview.ts", wav).status, 0);
+  assert.match(readFileSync(join(dir, "cast.html"), "utf8"), /<b>Ada<\/b> <span>Novalume<\/span>/);
 });

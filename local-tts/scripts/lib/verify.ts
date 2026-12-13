@@ -25,6 +25,9 @@ export interface WordError {
   word: number;
   /** When that word starts, if the clip has word times. */
   at_s?: number;
+  /** Original zero-based index when checking a preflight sample. */
+  source_word?: number;
+  speaker?: string;
 }
 /** A script word and what the recogniser wrote for it. */
 export interface Alike {
@@ -59,6 +62,9 @@ export interface Report {
 export interface Sidecar {
   text?: string;
   script?: string;
+  spoken?: string;
+  cast?: unknown;
+  preflight?: { ranges: { first_word: number; n_words: number }[] };
   voice?: string;
   persona?: string;
   /** Written by tune.ts: the targets the clip was tuned for. */
@@ -244,11 +250,31 @@ export async function verify(audio: Float32Array, sr: number, text: string, side
     report.alike = compared.alike;
     report.forced = compared.forced;
     // With word times for every word of the text, a difference can be pointed at.
-    if (words.length === compared.words) for (const error of compared.errors) error.at_s = (words[error.word] ?? words[words.length - 1]).s;
+    if (words.length && words.length === compared.words) {
+      for (const error of compared.errors) {
+        const i = Math.min(error.word, words.length - 1);
+        error.at_s = words[i].s;
+        if (sidecar.cast) error.speaker = sidecar.segments?.find((s) => i >= s.first_word && i < s.first_word + s.n_words)?.speaker;
+        // Samples concatenate excerpts that can be minutes apart in the source script.
+        let offset = i;
+        for (const range of sidecar.preflight?.ranges ?? []) {
+          if (offset < range.n_words) {
+            error.source_word = range.first_word + offset;
+            break;
+          }
+          offset -= range.n_words;
+        }
+      }
+    }
     const bare = (word: string) => word.replace(/[.,;:!?]+$/, "");
     const pairs = (list: Alike[]) => list.slice(0, 4).map((a) => `"${bare(a.expected)}" as "${bare(a.heard)}"`).join(", ");
     const forced = compared.forced.filter((a) => bare(a.expected).toLowerCase() !== bare(a.heard).toLowerCase()); // "3" heard as "3" says nothing
-    const listing = compared.errors.slice(0, 6).map((e) => (e.type === "missing" ? `missing "${e.expected}"` : e.type === "extra" ? `extra "${e.heard}"` : `"${e.expected}" heard as "${e.heard}"`) + (e.at_s === undefined ? "" : ` at ${e.at_s.toFixed(1)} s`));
+    const listing = compared.errors.slice(0, 6).map((e) => {
+      const issue = e.type === "missing" ? `missing "${e.expected}"` : e.type === "extra" ? `extra "${e.heard}"` : `"${e.expected}" heard as "${e.heard}"`;
+      const time = e.at_s === undefined ? "" : ` at ${e.at_s.toFixed(1)} s`;
+      const source = e.source_word === undefined ? "" : ` (source word ${e.source_word + 1})`;
+      return (e.speaker ? e.speaker + ": " : "") + issue + time + source;
+    });
     const notes =
       (compared.alike.length ? `; written differently but sounding alike: ${pairs(compared.alike)} (a person should confirm)` : "") +
       (forced.length ? `; said as a link or a rule gives them, and heard that way: ${pairs(forced).replaceAll('" as "', '" heard as "')}` : "");
@@ -300,7 +326,7 @@ export async function verify(audio: Float32Array, sr: number, text: string, side
   // let through (a directive, the end of a line): a pause placed between sentences has to follow one.
   if (words.length > 1) {
     let boundaries = new Set((sidecar.segments ?? []).map((segment) => segment.first_word - 1));
-    if (sidecar.script !== undefined) {
+    if (sidecar.script !== undefined && !sidecar.cast && !sidecar.preflight) {
       const asked = new Set<number>();
       let n = 0;
       for (const segment of parse(sidecar.script).segments) for (const line of segment.text.split("\n")) asked.add((n += splitWords(line).length) - 1);

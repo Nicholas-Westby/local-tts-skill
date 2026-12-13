@@ -13,6 +13,7 @@
 //                 the desk") where one is near, and between words that belong together ("the | lift",
 //                 "Dr. | Lee", "4 | p.m.") only where nothing else fits
 //   --out FILE    write there instead of printing
+//   --no-speakers omit speaker names in SRT, WebVTT and JSON (turns still start new captions)
 //
 // Input is a WAV written by say.ts (or its .json). Times refer to that WAV: if you deliver MP3 or AAC, cut the
 // video against the WAV, because lossy encoders add 25 to 50 ms at the start that some players do not remove.
@@ -23,12 +24,14 @@ import type { Cue } from "./lib/render.ts";
 
 const { values: args, positionals } = readArgs(import.meta.url, {
   allowPositionals: true,
+  allowNegative: true,
   options: {
     format: { type: "string", default: "table" },
     fps: { type: "string", default: "30" },
     chars: { type: "string", default: "42" },
     find: { type: "string" },
     "word-marks": { type: "boolean" },
+    speakers: { type: "boolean", default: true },
     out: { type: "string" },
   },
 });
@@ -76,8 +79,10 @@ const TIED = new Set("go goes went gone come comes came get gets got just right 
  * words it ended one at, which "Dr." and "a.m." do not; a file from an older version has none, and marks decide.
  * `paused`: words after a {break} or a short pause inside a sentence, where a line break is welcome.
  */
-function lines(words: TimedWord[], chars: number, starts: Set<number>, ends: Set<number> | null, paused: Set<TimedWord>): TimedWord[][] {
+function lines(words: TimedWord[], widthLimit: number, starts: Set<number>, ends: Set<number> | null, paused: Set<TimedWord>, speakers: Map<TimedWord, string>): TimedWord[][] {
   const divide = (sentence: TimedWord[]): TimedWord[][] => {
+    const speaker = speakers.get(sentence[0]);
+    const chars = args.format === "srt" && speaker ? Math.max(1, widthLimit - speaker.length - 2) : widthLimit;
     const n = sentence.length;
     const upTo = [0]; // visible characters before word i, counting one space after each word
     for (const word of sentence) upTo.push(upTo[upTo.length - 1] + word.w.length + 1);
@@ -153,7 +158,7 @@ try {
   if (!(fps > 0)) fail("--fps needs a positive number");
   const chars = Number(args.chars);
   if (!(chars >= 10)) fail("--chars needs a number, 10 or more");
-  const sidecar = JSON.parse(readFileSync(positionals[0].replace(/\.wav$/, ".json"), "utf8")) as { words?: TimedWord[]; cues?: Cue[]; segments?: { first_word: number }[]; sentence_ends?: number[] };
+  const sidecar = JSON.parse(readFileSync(positionals[0].replace(/\.wav$/, ".json"), "utf8")) as { words?: TimedWord[]; cues?: Cue[]; segments?: { first_word: number; n_words: number; speaker?: string }[]; sentence_ends?: number[] };
   const words = sidecar.words ?? [];
   if (!words.length) fail("no word times in this file");
   const ends = sidecar.sentence_ends ? new Set(sidecar.sentence_ends) : null;
@@ -163,6 +168,13 @@ try {
   const inside = (i: number) => ends !== null && i > 0 && !ends.has(i - 1) && words[i].s - words[i - 1].e < 0.7;
   const starts = new Set(begun.filter((i) => !inside(i)));
   const paused = new Set(begun.filter(inside).map((i) => words[i]));
+  const speakers = new Map<TimedWord, string>();
+  for (const [i, segment] of (sidecar.segments ?? []).entries()) {
+    if (segment.speaker !== sidecar.segments![i - 1]?.speaker) starts.add(segment.first_word);
+    if (!segment.speaker || !args.speakers) continue;
+    for (const word of words.slice(segment.first_word, segment.first_word + segment.n_words)) speakers.set(word, segment.speaker);
+  }
+  const captions = ["srt", "vtt"].includes(args.format) ? lines(words, chars, starts, ends, paused, speakers) : [];
   const cues = (sidecar.cues ?? []).map((cue) => ({
     name: cue.name,
     word: cue.word === null ? "" : (words[cue.word]?.w ?? ""),
@@ -197,16 +209,24 @@ try {
     const quote = (v: unknown) => (/[",\n]/.test(String(v)) ? `"${String(v).replaceAll('"', '""')}"` : String(v));
     text = ["name,word,seconds,timecode,frame,target", ...cues.map((c) => [c.name, c.word, c.seconds, c.timecode, c.frame, c.target ?? ""].map(quote).join(","))].join("\n");
   } else if (args.format === "json") {
-    text = JSON.stringify({ fps, cues, words: words.map((w) => ({ word: w.w, start: w.s, end: w.e })) }, null, 1);
+    text = JSON.stringify({ fps, cues, words: words.map((w) => ({ word: w.w, start: w.s, end: w.e, speaker: speakers.get(w) })) }, null, 1);
   } else if (args.format === "vtt") {
-    text = ["WEBVTT", "", ...lines(words, chars, starts, ends, paused).flatMap((line) => [`${stamp(line[0].s)} --> ${stamp(line[line.length - 1].e)}`, line.map((w, i) => (i && args["word-marks"] ? `<${stamp(w.s)}>` : "") + w.w).join(" "), ""])].join("\n");
+    const escape = (s: string) => s.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+    text = ["WEBVTT", "", ...captions.flatMap((line) => {
+      const speaker = speakers.get(line[0]);
+      const said = line.map((w, i) => (i && args["word-marks"] ? `<${stamp(w.s)}>` : "") + escape(w.w)).join(" ");
+      return [`${stamp(line[0].s)} --> ${stamp(line[line.length - 1].e)}`, speaker ? `<v ${escape(speaker)}>${said}</v>` : said, ""];
+    })].join("\n");
   } else if (args.format === "srt") {
-    text = lines(words, chars, starts, ends, paused).flatMap((line, n) => [String(n + 1), `${stamp(line[0].s, ",")} --> ${stamp(line[line.length - 1].e, ",")}`, line.map((w) => w.w).join(" "), ""]).join("\n");
+    text = captions.flatMap((line, n) => {
+      const speaker = speakers.get(line[0]);
+      return [String(n + 1), `${stamp(line[0].s, ",")} --> ${stamp(line[line.length - 1].e, ",")}`, (speaker ? speaker + ": " : "") + line.map((w) => w.w).join(" "), ""];
+    }).join("\n");
   } else fail(`unknown --format "${args.format}": table, csv, json, vtt or srt`);
 
   if (args.out) {
     writeFileSync(args.out, text + "\n");
-    console.log(`${args.out}: ${args.find !== undefined ? `"${args.find}"` : args.format === "vtt" || args.format === "srt" ? `${lines(words, chars, starts, ends, paused).length} captions` : `${cues.length} cues`}`);
+    console.log(`${args.out}: ${args.find !== undefined ? `"${args.find}"` : args.format === "vtt" || args.format === "srt" ? `${captions.length} captions` : `${cues.length} cues`}`);
   } else console.log(text);
 } catch (error) {
   fail((error as Error).message);
