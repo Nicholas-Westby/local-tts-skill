@@ -383,6 +383,17 @@ test("the 8-bit model works, even when asked for a single thread", { skip: skip 
   assert.equal(run("check.ts", wav).status, 0);
 });
 
+test("preflight, captions and preview share the same files for a mixed-case WAV extension", { skip }, () => {
+  const wav = join(dir, "mixed.WaV");
+  const result = run("preflight.ts", "--text", "Good morning, everyone.", "--out", wav);
+  assert.ok(existsSync(join(dir, "mixed.check.json")), result.err);
+  assert.equal(JSON.parse(readFileSync(join(dir, "mixed.json"), "utf8")).text, "Good morning, everyone.");
+  assert.match(run("captions.ts", wav, "--format", "srt").out, /Good morning, everyone\./);
+  assert.equal(run("preview.ts", wav).status, 0);
+  assert.match(readFileSync(join(dir, "mixed.html"), "utf8"), /<span>Good<\/span>/);
+  assert.ok(readWav(wav).audio.length > 0);
+});
+
 test("preflight checks only the selected audio, keeps context and reports risks across the full script", { skip }, () => {
   const wav = join(dir, "sample.wav");
   const source = "She has {speed:0.95}read every book. " + "We went to the beach. ".repeat(12)

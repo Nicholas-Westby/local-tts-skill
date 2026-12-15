@@ -2,6 +2,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 
+/** Match the extension consistently when locating a clip's companion files. */
+export const WAV_SUFFIX = /\.wav$/i;
+
 /** A word with its start and end in seconds; the shape used in every sidecar file. */
 export interface TimedWord {
   w: string;

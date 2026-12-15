@@ -7,7 +7,7 @@
 // that say.ts wrote next to each WAV; a WAV without one still gets its waveform.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
-import { readWav } from "./lib/audio.ts";
+import { WAV_SUFFIX, readWav } from "./lib/audio.ts";
 import { runCli } from "./lib/cli.ts";
 import { type PreviewClip, peaksOf, previewPage } from "./lib/preview.ts";
 
@@ -18,7 +18,7 @@ await runCli(import.meta.url, {
   if (!positionals.length) throw new Error("give one or more WAV files");
   const clips: PreviewClip[] = positionals.map((wav) => {
     const { audio, sampleRate } = readWav(wav);
-    const sidecarPath = wav.replace(/\.wav$/, ".json");
+    const sidecarPath = wav.replace(WAV_SUFFIX, "") + ".json";
     const sidecar = existsSync(sidecarPath) ? JSON.parse(readFileSync(sidecarPath, "utf8")) : {};
     const duration = audio.length / sampleRate;
     return {
@@ -33,7 +33,7 @@ await runCli(import.meta.url, {
       script: sidecar.script,
     };
   });
-  const out = args.out ?? positionals[0].replace(/\.wav$/, ".html");
+  const out = args.out ?? positionals[0].replace(WAV_SUFFIX, "") + ".html";
   writeFileSync(out, previewPage(args.title ?? (clips.length === 1 ? clips[0].title : `${clips.length} clips`), clips));
   console.log(`${out}: open it in a browser to listen (${clips.length} clip${clips.length > 1 ? "s" : ""}, audio embedded)`);
 });

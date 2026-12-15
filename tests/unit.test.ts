@@ -2,7 +2,7 @@
 //   node --test tests/unit.test.ts
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -14,6 +14,7 @@ import { lufs, master } from "../local-tts/scripts/lib/master.ts";
 import { PERSONAS, TARGETS, parseTargets, score, targetSpec } from "../local-tts/scripts/lib/personas.ts";
 import { peaksOf, previewPage } from "../local-tts/scripts/lib/preview.ts";
 import { measure, percentile, pitchTrack } from "../local-tts/scripts/lib/prosody.ts";
+import { writeClip } from "../local-tts/scripts/lib/render.ts";
 
 const SR = 24000;
 const scripts = fileURLToPath(new URL("../local-tts/scripts/", import.meta.url));
@@ -180,6 +181,24 @@ test("targets: specs parse, score and print; every preset names real targets", (
   assert.throws(() => parseTargets("speed=3"), /cannot read target/);
   for (const [name, preset] of Object.entries(PERSONAS)) assert.ok(TARGETS[preset.targets], name);
   for (const set of Object.values(TARGETS)) assert.deepEqual(parseTargets(targetSpec(set)).targets.map((t) => [t.key, t.lo, t.hi]), set.targets.map((t) => [t.key, t.lo, t.hi]));
+});
+
+test("writeClip keeps the WAV and its metadata separate and rejects a bad path before writing", () => {
+  const dir = mkdtempSync(join(tmpdir(), "unit-"));
+  const made = {
+    audio: tones(1, [[0.1, 0.7, 150]]), words: [{ w: "Hi.", s: 0.1, e: 0.7 }], text: "Hi.", spoken: "Hi.",
+    cues: [], segments: [], phonemes: [], guessedWords: [], namedWords: [], spelledWords: [], chosenWords: [],
+    notes: [], paragraphGap: 0, sentenceEnds: [0], emphasized: [], synthSeconds: 0,
+  };
+  const save = (path: string) => writeClip(path, made, made.text, { voice: "af_heart" });
+  const wav = join(dir, "clip.WAV");
+  const json = join(dir, "clip.json");
+  assert.equal(save(wav), json);
+  assert.equal(readWav(wav).audio.length, made.audio.length);
+  const contents = readFileSync(json, "utf8");
+  assert.deepEqual(JSON.parse(contents).words, made.words);
+  assert.throws(() => save(json), /\.wav/);
+  assert.equal(readFileSync(json, "utf8"), contents);
 });
 
 test("captions: cue sheet, WebVTT, SubRip, CSV and JSON from a sidecar", () => {

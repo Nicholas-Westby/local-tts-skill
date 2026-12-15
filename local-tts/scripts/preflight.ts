@@ -10,6 +10,7 @@
 // Exit 0 for a completed scan or passing sample, 1 for audio warnings, 2 for errors or failed checks.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
+import { WAV_SUFFIX } from "./lib/audio.ts";
 import { runCli } from "./lib/cli.ts";
 
 // Sequential processes keep Kokoro and the speech recogniser out of memory at the same time.
@@ -25,5 +26,5 @@ await runCli(import.meta.url, {
   const status = run("say.ts", [...process.argv.slice(2), "--sample"]);
   if (status !== 0 || typeof values.out !== "string") return status;
   const threads = typeof values.threads === "string" ? ["--threads", values.threads] : [];
-  return run("check.ts", [values.out, "--json", values.out.replace(/\.wav$/, ".check.json"), ...threads]);
+  return run("check.ts", [values.out, "--json", values.out.replace(WAV_SUFFIX, ".check.json"), ...threads]);
 });

@@ -21,6 +21,7 @@
 // Exit status: 0 when the best voice meets every target and its checks do not fail, else 1.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { WAV_SUFFIX } from "./lib/audio.ts";
 import { runCli } from "./lib/cli.ts";
 import { Kokoro, type Precision, SAMPLE_RATE, type Slider } from "./lib/kokoro.ts";
 import { ASSETS } from "./lib/paths.ts";
@@ -105,7 +106,7 @@ await runCli(import.meta.url, {
 }, async ({ values: args }) => {
   if (!args.targets) throw new Error("--targets is required: a persona's name or ranges such as \"pace=150..175,range>=12,fall<=-2\"");
   if ((args.text === undefined) === (args.script === undefined)) throw new Error("give exactly one of --text or --script");
-  if (!args.out?.endsWith(".wav")) throw new Error("--out FILE.wav is required");
+  if (!args.out || !WAV_SUFFIX.test(args.out)) throw new Error("--out FILE.wav is required");
   if (args.gender !== undefined && args.gender !== "m" && args.gender !== "f") throw new Error("--gender is m or f");
   const set = parseTargets(args.targets);
   const source = args.script === undefined ? args.text! : readFileSync(args.script, "utf8");
@@ -211,9 +212,9 @@ await runCli(import.meta.url, {
 
   results.sort((a, b) => b.best.met - a.best.met || b.best.comfortable - a.best.comfortable || a.best.change - b.best.change);
   for (const { timbre, best, bestRound, rounds } of results) {
-    const wav = results.length === 1 ? args.out! : args.out!.replace(/\.wav$/, `-${timbre}.wav`);
+    const wav = results.length === 1 ? args.out : args.out.replace(WAV_SUFFIX, `-${timbre}.wav`);
     const settings = { voice: best.voice, gap: best.gap, splitSentences: best.split, speed: best.speed };
-    writeClip(wav, best.made, source, settings, { targets: args.targets, model: `Kokoro-82M v1.0 ONNX ${engine.precision}` });
+    const sidecar = writeClip(wav, best.made, source, settings, { targets: args.targets, model: `Kokoro-82M v1.0 ONNX ${engine.precision}` });
     const scored = score(best.report.delivery, set);
     console.log(`\n${timbre}: best was round ${bestRound} of ${rounds}`);
     for (const line of describeReport(wav, best.report, scored)) console.log(line);
@@ -221,7 +222,7 @@ await runCli(import.meta.url, {
     if (best.speed !== 1) same.push(`--speed ${best.speed}`);
     if (best.gap !== 0.3) same.push(`--gap ${best.gap}`);
     if (best.split) same.push("--split-sentences");
-    console.log(`  this voice on any script: node ${process.argv[1].replace(/tune\.ts$/, "say.ts")} --persona ${wav.replace(/\.wav$/, ".json")} --script FILE --out FILE.wav`);
+    console.log(`  this voice on any script: node ${process.argv[1].replace(/tune\.ts$/, "say.ts")} --persona ${sidecar} --script FILE --out FILE.wav`);
     console.log(`  (--persona here stands for ${same.join(" ")})`);
   }
   const { best } = results[0];

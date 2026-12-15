@@ -29,7 +29,7 @@
 //   --threads N          CPU threads (default: up to 4)
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { concat, round, silence } from "./lib/audio.ts";
+import { WAV_SUFFIX, concat, round, silence } from "./lib/audio.ts";
 import { castFrom, pacing } from "./lib/direction.ts";
 import { describePreflight, preflight } from "./lib/preflight.ts";
 import { runCli } from "./lib/cli.ts";
@@ -92,7 +92,7 @@ await runCli(import.meta.url, {
 
   if ((args.text === undefined) === (args.script === undefined)) throw new Error("give exactly one of --text or --script");
   const out = args.out ?? "";
-  if (!args.phonemes && !(args.sample && !out) && !out.endsWith(".wav")) throw new Error("--out FILE.wav is required");
+  if (!args.phonemes && !(args.sample && args.out === undefined) && !WAV_SUFFIX.test(out)) throw new Error("--out FILE.wav is required");
   // A persona is a preset by name, or the settings of an earlier clip (its .json): a voice tune.ts found, used again.
   let preset: { voice: string; gap?: number; paragraphGap?: number; splitSentences?: boolean; speed?: number; pacing?: Pacing; fixedGap?: boolean } | undefined;
   let madeFor: Record<string, string> = {};

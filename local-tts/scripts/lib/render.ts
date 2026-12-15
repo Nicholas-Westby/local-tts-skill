@@ -17,7 +17,7 @@
 // Timeline: with {at:T} marks the script is cut into blocks and each block is placed so that its first word
 // starts at T. A block too long for its window is synthesized again at a higher speaking rate.
 import { writeFileSync } from "node:fs";
-import { type TimedWord, acousticOnsets, concat, fadeEdges, frameRms, median, refineWordEnds, round, silence, silenceBetween, trimSilence, writeWav } from "./audio.ts";
+import { type TimedWord, WAV_SUFFIX, acousticOnsets, concat, fadeEdges, frameRms, median, refineWordEnds, round, silence, silenceBetween, trimSilence, writeWav } from "./audio.ts";
 import type { G2PToken } from "./g2p.ts";
 import { type ChosenWord, type Joint, type Kokoro, type Reading, SAMPLE_RATE, joinReadings, partOf } from "./kokoro.ts";
 import { EMPH, type Script, type Segment, displayText, parse, plainText, splitSentences, splitWords } from "./markup.ts";
@@ -563,8 +563,9 @@ export async function produceScript(engine: Kokoro, script: Script, settings: Se
  * segment; `extra` adds fields such as the persona. Returns the JSON's path.
  */
 export function writeClip(wavPath: string, made: Produced, source: string, settings: Settings, extra: Record<string, unknown> = {}): string {
+  if (!WAV_SUFFIX.test(wavPath)) throw new Error("writeClip needs a path ending in .wav");
+  const path = wavPath.replace(WAV_SUFFIX, ".json");
   writeWav(wavPath, made.audio, SR);
-  const path = wavPath.replace(/\.wav$/, ".json");
   const sidecar = {
     text: made.text,
     script: source.trim(),

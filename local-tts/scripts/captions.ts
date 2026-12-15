@@ -18,7 +18,7 @@
 // Input is a WAV written by say.ts (or its .json). Times refer to that WAV: if you deliver MP3 or AAC, cut the
 // video against the WAV, because lossy encoders add 25 to 50 ms at the start that some players do not remove.
 import { readFileSync, writeFileSync } from "node:fs";
-import type { TimedWord } from "./lib/audio.ts";
+import { type TimedWord, WAV_SUFFIX } from "./lib/audio.ts";
 import { runCli } from "./lib/cli.ts";
 import type { Cue } from "./lib/render.ts";
 
@@ -151,7 +151,7 @@ await runCli(import.meta.url, {
   if (!(fps > 0)) throw new Error("--fps needs a positive number");
   const chars = Number(args.chars);
   if (!(chars >= 10)) throw new Error("--chars needs a number, 10 or more");
-  const sidecar = JSON.parse(readFileSync(positionals[0].replace(/\.wav$/, ".json"), "utf8")) as { words?: TimedWord[]; cues?: Cue[]; segments?: { first_word: number; n_words: number; speaker?: string }[]; sentence_ends?: number[] };
+  const sidecar = JSON.parse(readFileSync(positionals[0].replace(WAV_SUFFIX, ".json"), "utf8")) as { words?: TimedWord[]; cues?: Cue[]; segments?: { first_word: number; n_words: number; speaker?: string }[]; sentence_ends?: number[] };
   const words = sidecar.words ?? [];
   if (!words.length) throw new Error("no word times in this file");
   const ends = sidecar.sentence_ends ? new Set(sidecar.sentence_ends) : null;

@@ -16,7 +16,7 @@
 //
 // Exit status: 0 pass, 1 warnings (or a missed target that was asked for with --persona/--targets), 2 failures.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { readWav } from "./lib/audio.ts";
+import { WAV_SUFFIX, readWav } from "./lib/audio.ts";
 import { runCli } from "./lib/cli.ts";
 import { parse, plainText } from "./lib/markup.ts";
 import { PERSONAS, parseTargets, score } from "./lib/personas.ts";
@@ -36,7 +36,7 @@ await runCli(import.meta.url, {
 }, async ({ values: args, positionals }) => {
   if (positionals.length !== 1) throw new Error("give one WAV file");
   const wav = positionals[0];
-  const sidecarPath = wav.replace(/\.wav$/, ".json");
+  const sidecarPath = wav.replace(WAV_SUFFIX, "") + ".json";
   const sidecar: Sidecar = existsSync(sidecarPath) ? JSON.parse(readFileSync(sidecarPath, "utf8")) : {};
   // A clip's own script keeps its [word](/phonemes/) markup, so a word is compared as it was meant to sound.
   const text = args.text ?? sidecar.spoken ?? (sidecar.script === undefined ? sidecar.text : plainText(parse(sidecar.script)));
