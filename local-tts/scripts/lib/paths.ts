@@ -2,12 +2,12 @@
 // everything downloaded or installed (npm packages, models) goes under HOME.
 import { createRequire } from "node:module";
 import { homedir } from "node:os";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const SKILL = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 export const ASSETS = join(SKILL, "assets");
-export const HOME = process.env.LOCAL_TTS_HOME ?? join(homedir(), ".cache", "local-tts");
+export const HOME = resolve(process.env.LOCAL_TTS_HOME || join(homedir(), ".cache", "local-tts"));
 export const MODELS = join(HOME, "models");
 
 const requireFromHome = createRequire(join(HOME, "package.json"));

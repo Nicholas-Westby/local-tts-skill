@@ -4,14 +4,14 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { concat, readWav, silence, writeWav } from "../local-tts/scripts/lib/audio.ts";
-import { MODELS } from "../local-tts/scripts/lib/paths.ts";
+import { HOME, MODELS } from "../local-tts/scripts/lib/paths.ts";
 import { PERSONAS } from "../local-tts/scripts/lib/personas.ts";
 
 const scripts = fileURLToPath(new URL("../local-tts/scripts/", import.meta.url));
@@ -282,6 +282,14 @@ test("script and recognised text are compared by sound, and differences are repo
   const forced = await compareText(g2p, "Welcome to [Nguyen](/wˈɪn/) Analytics.", "Welcome to Wynn Analytics.");
   assert.deepEqual([forced.errors, forced.forced], [[], [{ expected: "Nguyen", heard: "Wynn" }]]);
   assert.deepEqual((await compareText(g2p, "One two three four.", "One four.")).errors, [{ type: "missing", expected: "two three", heard: "", word: 1 }]);
+});
+
+test("LOCAL_TTS_HOME can be relative to the caller's working directory", { skip }, () => {
+  const said = spawnSync(process.execPath, [join(scripts, "say.ts"), "--text", "Hello.", "--phonemes"], {
+    cwd: dir, env: { ...process.env, LOCAL_TTS_HOME: relative(realpathSync(dir), HOME) }, encoding: "utf8",
+  });
+  assert.equal(said.status, 0, said.stderr);
+  assert.match(said.stdout, /^Hello +\//);
 });
 
 test("phonemes: a slow pipe receives the whole listing", { skip }, async () => {
