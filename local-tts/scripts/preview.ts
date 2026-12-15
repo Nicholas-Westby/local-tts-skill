@@ -8,12 +8,13 @@
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { basename } from "node:path";
 import { readWav } from "./lib/audio.ts";
-import { readArgs } from "./lib/cli.ts";
+import { runCli } from "./lib/cli.ts";
 import { type PreviewClip, peaksOf, previewPage } from "./lib/preview.ts";
 
-const { values: args, positionals } = readArgs(import.meta.url, { allowPositionals: true, options: { out: { type: "string" }, title: { type: "string" } } });
-
-try {
+await runCli(import.meta.url, {
+  allowPositionals: true,
+  options: { out: { type: "string" }, title: { type: "string" } },
+}, ({ values: args, positionals }) => {
   if (!positionals.length) throw new Error("give one or more WAV files");
   const clips: PreviewClip[] = positionals.map((wav) => {
     const { audio, sampleRate } = readWav(wav);
@@ -35,7 +36,4 @@ try {
   const out = args.out ?? positionals[0].replace(/\.wav$/, ".html");
   writeFileSync(out, previewPage(args.title ?? (clips.length === 1 ? clips[0].title : `${clips.length} clips`), clips));
   console.log(`${out}: open it in a browser to listen (${clips.length} clip${clips.length > 1 ? "s" : ""}, audio embedded)`);
-} catch (error) {
-  console.error(`preview.ts: ${(error as Error).message}`);
-  process.exit(2);
-}
+});

@@ -17,12 +17,12 @@
 // Exit status: 0 pass, 1 warnings (or a missed target that was asked for with --persona/--targets), 2 failures.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { readWav } from "./lib/audio.ts";
-import { readArgs } from "./lib/cli.ts";
+import { runCli } from "./lib/cli.ts";
 import { parse, plainText } from "./lib/markup.ts";
 import { PERSONAS, parseTargets, score } from "./lib/personas.ts";
 import { type Sidecar, describeReport, verify } from "./lib/verify.ts";
 
-const { values: args, positionals } = readArgs(import.meta.url, {
+await runCli(import.meta.url, {
   allowPositionals: true,
   allowNegative: true,
   options: {
@@ -33,21 +33,14 @@ const { values: args, positionals } = readArgs(import.meta.url, {
     json: { type: "string" },
     threads: { type: "string" },
   },
-});
-
-function fail(message: string): never {
-  console.error(`check.ts: ${message}`);
-  process.exit(2);
-}
-
-try {
-  if (positionals.length !== 1) fail("give one WAV file");
+}, async ({ values: args, positionals }) => {
+  if (positionals.length !== 1) throw new Error("give one WAV file");
   const wav = positionals[0];
   const sidecarPath = wav.replace(/\.wav$/, ".json");
   const sidecar: Sidecar = existsSync(sidecarPath) ? JSON.parse(readFileSync(sidecarPath, "utf8")) : {};
   // A clip's own script keeps its [word](/phonemes/) markup, so a word is compared as it was meant to sound.
   const text = args.text ?? sidecar.spoken ?? (sidecar.script === undefined ? sidecar.text : plainText(parse(sidecar.script)));
-  if (!text) fail(`no text to check against: pass --text, or keep ${sidecarPath} next to the WAV`);
+  if (!text) throw new Error(`no text to check against: pass --text, or keep ${sidecarPath} next to the WAV`);
   if (args.text !== undefined && args.text !== sidecar.text) sidecar.words = sidecar.segments = sidecar.cues = sidecar.fit = undefined; // the times belong to another text
 
   // Targets: --targets, else --persona, else whatever the clip was made for.
@@ -65,7 +58,5 @@ try {
   if (new Set((sidecar.segments ?? []).map((segment) => segment.voice)).size > 1) console.log("    more than one voice: the delivery line describes them together");
   if (args.json) writeFileSync(args.json, JSON.stringify({ ...report, ...(scored ? { targets: scored } : {}) }, null, 1));
   const asked = args.persona !== undefined || args.targets !== undefined;
-  process.exit(report.status === "fail" ? 2 : report.status === "warn" || (asked && scored && scored.met < scored.of) ? 1 : 0);
-} catch (error) {
-  fail((error as Error).message);
-}
+  return report.status === "fail" ? 2 : report.status === "warn" || (asked && scored && scored.met < scored.of) ? 1 : 0;
+});

@@ -19,27 +19,8 @@
 // video against the WAV, because lossy encoders add 25 to 50 ms at the start that some players do not remove.
 import { readFileSync, writeFileSync } from "node:fs";
 import type { TimedWord } from "./lib/audio.ts";
-import { readArgs } from "./lib/cli.ts";
+import { runCli } from "./lib/cli.ts";
 import type { Cue } from "./lib/render.ts";
-
-const { values: args, positionals } = readArgs(import.meta.url, {
-  allowPositionals: true,
-  allowNegative: true,
-  options: {
-    format: { type: "string", default: "table" },
-    fps: { type: "string", default: "30" },
-    chars: { type: "string", default: "42" },
-    find: { type: "string" },
-    "word-marks": { type: "boolean" },
-    speakers: { type: "boolean", default: true },
-    out: { type: "string" },
-  },
-});
-
-function fail(message: string): never {
-  console.error(`captions.ts: ${message}`);
-  process.exit(2);
-}
 
 /** Non-drop-frame HH:MM:SS:FF. */
 function timecode(t: number, fps: number): string {
@@ -79,10 +60,10 @@ const TIED = new Set("go goes went gone come comes came get gets got just right 
  * words it ended one at, which "Dr." and "a.m." do not; a file from an older version has none, and marks decide.
  * `paused`: words after a {break} or a short pause inside a sentence, where a line break is welcome.
  */
-function lines(words: TimedWord[], widthLimit: number, starts: Set<number>, ends: Set<number> | null, paused: Set<TimedWord>, speakers: Map<TimedWord, string>): TimedWord[][] {
+function lines(words: TimedWord[], widthLimit: number, starts: Set<number>, ends: Set<number> | null, paused: Set<TimedWord>, srtSpeakers?: Map<TimedWord, string>): TimedWord[][] {
   const divide = (sentence: TimedWord[]): TimedWord[][] => {
-    const speaker = speakers.get(sentence[0]);
-    const chars = args.format === "srt" && speaker ? Math.max(1, widthLimit - speaker.length - 2) : widthLimit;
+    const speaker = srtSpeakers?.get(sentence[0]);
+    const chars = speaker ? Math.max(1, widthLimit - speaker.length - 2) : widthLimit;
     const n = sentence.length;
     const upTo = [0]; // visible characters before word i, counting one space after each word
     for (const word of sentence) upTo.push(upTo[upTo.length - 1] + word.w.length + 1);
@@ -152,15 +133,27 @@ function lines(words: TimedWord[], widthLimit: number, starts: Set<number>, ends
   return sentences.filter((sentence) => sentence.length).flatMap(divide);
 }
 
-try {
-  if (positionals.length !== 1) fail("give one WAV written by say.ts, or its .json");
+await runCli(import.meta.url, {
+  allowPositionals: true,
+  allowNegative: true,
+  options: {
+    format: { type: "string", default: "table" },
+    fps: { type: "string", default: "30" },
+    chars: { type: "string", default: "42" },
+    find: { type: "string" },
+    "word-marks": { type: "boolean" },
+    speakers: { type: "boolean", default: true },
+    out: { type: "string" },
+  },
+}, ({ values: args, positionals }) => {
+  if (positionals.length !== 1) throw new Error("give one WAV written by say.ts, or its .json");
   const fps = Number(args.fps);
-  if (!(fps > 0)) fail("--fps needs a positive number");
+  if (!(fps > 0)) throw new Error("--fps needs a positive number");
   const chars = Number(args.chars);
-  if (!(chars >= 10)) fail("--chars needs a number, 10 or more");
+  if (!(chars >= 10)) throw new Error("--chars needs a number, 10 or more");
   const sidecar = JSON.parse(readFileSync(positionals[0].replace(/\.wav$/, ".json"), "utf8")) as { words?: TimedWord[]; cues?: Cue[]; segments?: { first_word: number; n_words: number; speaker?: string }[]; sentence_ends?: number[] };
   const words = sidecar.words ?? [];
-  if (!words.length) fail("no word times in this file");
+  if (!words.length) throw new Error("no word times in this file");
   const ends = sidecar.sentence_ends ? new Set(sidecar.sentence_ends) : null;
   // A caption starts where say.ts began a segment, except at a {break} or a pause under 0.7 s inside a sentence:
   // the sentence stays one caption there, and a line break is drawn to the pause.
@@ -174,7 +167,7 @@ try {
     if (!segment.speaker || !args.speakers) continue;
     for (const word of words.slice(segment.first_word, segment.first_word + segment.n_words)) speakers.set(word, segment.speaker);
   }
-  const captions = ["srt", "vtt"].includes(args.format) ? lines(words, chars, starts, ends, paused, speakers) : [];
+  const captions = ["srt", "vtt"].includes(args.format) ? lines(words, chars, starts, ends, paused, args.format === "srt" ? speakers : undefined) : [];
   const cues = (sidecar.cues ?? []).map((cue) => ({
     name: cue.name,
     word: cue.word === null ? "" : (words[cue.word]?.w ?? ""),
@@ -189,14 +182,14 @@ try {
   if (args.find !== undefined) {
     const plain = (word: string) => word.toLowerCase().replace(/[^\p{L}\p{N}']/gu, "");
     const wanted = args.find.split(/\s+/).map(plain).filter(Boolean);
-    if (!wanted.length) fail("--find needs a word or a phrase");
+    if (!wanted.length) throw new Error("--find needs a word or a phrase");
     const rows: string[] = [];
     for (let i = 0; i + wanted.length <= words.length; i++) {
       if (!wanted.every((word, k) => plain(words[i + k].w) === word)) continue;
       const start = words[i].s;
       rows.push(`${start.toFixed(3).padStart(8)} s  ${timecode(start, fps)}  frame ${String(Math.round(start * fps)).padStart(5)}  ${words.slice(i, i + wanted.length).map((w) => w.w).join(" ")}   (ends ${words[i + wanted.length - 1].e.toFixed(3)} s)`);
     }
-    if (!rows.length) fail(`"${args.find}" is not spoken in this clip`);
+    if (!rows.length) throw new Error(`"${args.find}" is not spoken in this clip`);
     text = [...rows, "", footer].join("\n");
   } else if (args.format === "table") {
     const rows = cues.map((c) => {
@@ -222,12 +215,10 @@ try {
       const speaker = speakers.get(line[0]);
       return [String(n + 1), `${stamp(line[0].s, ",")} --> ${stamp(line[line.length - 1].e, ",")}`, (speaker ? speaker + ": " : "") + line.map((w) => w.w).join(" "), ""];
     }).join("\n");
-  } else fail(`unknown --format "${args.format}": table, csv, json, vtt or srt`);
+  } else throw new Error(`unknown --format "${args.format}": table, csv, json, vtt or srt`);
 
   if (args.out) {
     writeFileSync(args.out, text + "\n");
     console.log(`${args.out}: ${args.find !== undefined ? `"${args.find}"` : args.format === "vtt" || args.format === "srt" ? `${captions.length} captions` : `${cues.length} cues`}`);
   } else console.log(text);
-} catch (error) {
-  fail((error as Error).message);
-}
+});

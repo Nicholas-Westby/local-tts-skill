@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { closeSync, createReadStream, createWriteStream, existsSync, mkdirSync, openSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import { join } from "node:path";
-import { readArgs } from "./lib/cli.ts";
+import { runCli } from "./lib/cli.ts";
 import { HOME, MODELS } from "./lib/paths.ts";
 
 const PACKAGES: Record<string, string> = { "onnxruntime-node": "1.31.1", phonemizer: "1.2.1" };
@@ -41,7 +41,6 @@ const FILES: Download[] = [
   { name: "moonshine-base-tokenizer.json", url: MOONSHINE + "tokenizer.json", bytes: 3761754, sha256: "7b913404bdd039af4756783218af4440bc07fb7d6d8258d677e34f95b3ec416f" },
 ];
 
-const { values: flags } = readArgs(import.meta.url, { options: { int8: { type: "boolean" }, verify: { type: "boolean" } } });
 const megabytes = (bytes: number) => `${Math.round(bytes / 1e6)} MB`;
 
 /** Only one setup may write to HOME at a time. Returns the function that releases the lock. */
@@ -109,9 +108,9 @@ async function sha256(path: string): Promise<string> {
 }
 
 /** Download one file, continuing a partial download left by an interrupted run. Returns whether it had to. */
-async function fetchFile(file: Download): Promise<boolean> {
+async function fetchFile(file: Download, verify?: boolean): Promise<boolean> {
   const target = join(MODELS, file.name);
-  if (existsSync(target) && statSync(target).size === file.bytes && (!flags.verify || (await sha256(target)) === file.sha256)) return false;
+  if (existsSync(target) && statSync(target).size === file.bytes && (!verify || (await sha256(target)) === file.sha256)) return false;
   const part = `${target}.part`;
   for (let attempt = 1; ; attempt++) {
     try {
@@ -163,14 +162,16 @@ async function selfTest(): Promise<void> {
   console.log(`ready: spoke and recognised a ${(speech.audio.length / SAMPLE_RATE).toFixed(1)} s test sentence in ${seconds} s (${HOME})`);
 }
 
-try {
+await runCli(import.meta.url, {
+  options: { int8: { type: "boolean" }, verify: { type: "boolean" } },
+}, async ({ values: flags }) => {
   mkdirSync(MODELS, { recursive: true });
   const unlock = lock();
   try {
     installPackages();
     const wanted = FILES.filter((file) => !file.optional || flags.int8 || existsSync(join(MODELS, file.name)));
     let fetched = 0;
-    for (const file of wanted) if (await fetchFile(file)) fetched++;
+    for (const file of wanted) if (await fetchFile(file, flags.verify)) fetched++;
     if (flags.verify) console.log(`checked ${wanted.length} files against their checksums: ${fetched ? `${fetched} downloaded again` : "all intact"}`);
   } finally {
     unlock();
@@ -178,7 +179,4 @@ try {
   await selfTest().catch((error: Error) => {
     throw new Error(`${error.message.startsWith("self-test") ? error.message : `self-test failed: ${error.message}`}${flags.verify ? "" : "\nA downloaded file may be damaged: run setup.ts --verify"}`);
   });
-} catch (error) {
-  console.error(`setup: ${(error as Error).message}`);
-  process.exit(1);
-}
+}, { name: "setup", code: 1 });

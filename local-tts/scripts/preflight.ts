@@ -10,22 +10,20 @@
 // Exit 0 for a completed scan or passing sample, 1 for audio warnings, 2 for errors or failed checks.
 import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
-import { readArgs } from "./lib/cli.ts";
+import { runCli } from "./lib/cli.ts";
 
-const { values } = readArgs(import.meta.url, {
-  strict: false, allowPositionals: true, options: { out: { type: "string" }, threads: { type: "string" } },
-});
 // Sequential processes keep Kokoro and the speech recogniser out of memory at the same time.
 function run(name: string, args: string[]) {
   const child = spawnSync(process.execPath, [fileURLToPath(new URL(name, import.meta.url)), ...args], { stdio: "inherit" });
-  if (child.error) {
-    console.error(`preflight.ts: could not run ${name}: ${child.error.message}`);
-    process.exit(2);
-  }
-  if (child.status !== 0) process.exit(child.status ?? 2);
+  if (child.error) throw new Error(`could not run ${name}: ${child.error.message}`);
+  return child.status ?? 2;
 }
-run("say.ts", [...process.argv.slice(2), "--sample"]);
-if (typeof values.out === "string") {
+
+await runCli(import.meta.url, {
+  strict: false, allowPositionals: true, options: { out: { type: "string" }, threads: { type: "string" } },
+}, ({ values }) => {
+  const status = run("say.ts", [...process.argv.slice(2), "--sample"]);
+  if (status !== 0 || typeof values.out !== "string") return status;
   const threads = typeof values.threads === "string" ? ["--threads", values.threads] : [];
-  run("check.ts", [values.out, "--json", values.out.replace(/\.wav$/, ".check.json"), ...threads]);
-}
+  return run("check.ts", [values.out, "--json", values.out.replace(/\.wav$/, ".check.json"), ...threads]);
+});

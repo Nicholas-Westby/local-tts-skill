@@ -32,13 +32,13 @@ import { join } from "node:path";
 import { concat, round, silence } from "./lib/audio.ts";
 import { castFrom, pacing } from "./lib/direction.ts";
 import { describePreflight, preflight } from "./lib/preflight.ts";
-import { readArgs } from "./lib/cli.ts";
+import { runCli } from "./lib/cli.ts";
 import { Kokoro, type Precision, SAMPLE_RATE } from "./lib/kokoro.ts";
 import { ASSETS } from "./lib/paths.ts";
 import { type Pacing, PERSONAS, TARGETS, targetSpec } from "./lib/personas.ts";
 import { type Settings, produceScript, readScript, scriptTokens, writeClip } from "./lib/render.ts";
 
-const { values: args } = readArgs(import.meta.url, {
+await runCli(import.meta.url, {
   allowNegative: true,
   options: {
     text: { type: "string" },
@@ -65,23 +65,17 @@ const { values: args } = readArgs(import.meta.url, {
     list: { type: "boolean" },
     phonemes: { type: "boolean" },
   },
-});
+}, async ({ values: args }) => {
+  function numberArg(name: keyof typeof args): number | undefined {
+    const raw = args[name];
+    if (raw === undefined) return undefined;
+    const value = Number(raw);
+    if (typeof raw !== "string" || raw.trim() === "" || !Number.isFinite(value)) throw new Error(`--${name} needs a number, got "${raw}"`);
+    return value;
+  }
 
-function fail(message: string): never {
-  console.error(`say.ts: ${message}`);
-  process.exit(2);
-}
-function numberArg(name: keyof typeof args): number | undefined {
-  const raw = args[name];
-  if (raw === undefined) return undefined;
-  const value = Number(raw);
-  if (typeof raw !== "string" || raw.trim() === "" || !Number.isFinite(value)) fail(`--${name} needs a number, got "${raw}"`);
-  return value;
-}
-
-try {
   const engineOptions = { textOnly: !!(args.list || args.phonemes || (args.sample && !args.out)), precision: args.precision as Precision | undefined, threads: numberArg("threads") };
-  if (args.sample && (args.list || args.phonemes)) fail("use preflight without --list or --phonemes");
+  if (args.sample && (args.list || args.phonemes)) throw new Error("use preflight without --list or --phonemes");
   if (args.list) {
     console.log("Personas (--persona NAME):");
     for (const [name, p] of Object.entries(PERSONAS)) console.log(`  ${name.padEnd(26)} ${TARGETS[p.targets].who}: ${p.about}\n  ${"".padEnd(26)} voice ${p.voice}\n  ${"".padEnd(26)} targets ${targetSpec(TARGETS[p.targets])}`);
@@ -93,26 +87,26 @@ try {
       console.log(`  ${name.padEnd(12)} grade ${m.grade.padEnd(2)}   pitch ${String(m.f0_median_hz).padStart(3)} Hz   range ${m.f0_range_st.toFixed(1).padStart(4)} st   pace ${m.words_per_min} wpm   sentence endings ${m.final_fall_st > 0 ? "+" : ""}${m.final_fall_st} st`);
     }
     console.log("Other languages' voices also speak English, with an accent:\n  " + voices.filter((v) => !/^[ab][fm]_/.test(v)).join(" "));
-    process.exit(0);
+    return;
   }
 
-  if ((args.text === undefined) === (args.script === undefined)) fail("give exactly one of --text or --script");
+  if ((args.text === undefined) === (args.script === undefined)) throw new Error("give exactly one of --text or --script");
   const out = args.out ?? "";
-  if (!args.phonemes && !(args.sample && !out) && !out.endsWith(".wav")) fail("--out FILE.wav is required");
+  if (!args.phonemes && !(args.sample && !out) && !out.endsWith(".wav")) throw new Error("--out FILE.wav is required");
   // A persona is a preset by name, or the settings of an earlier clip (its .json): a voice tune.ts found, used again.
   let preset: { voice: string; gap?: number; paragraphGap?: number; splitSentences?: boolean; speed?: number; pacing?: Pacing; fixedGap?: boolean } | undefined;
   let madeFor: Record<string, string> = {};
-  if (args.cast !== undefined && (args.persona !== undefined || args.voice !== undefined)) fail("set each persona or voice in --cast instead of a global --persona or --voice");
+  if (args.cast !== undefined && (args.persona !== undefined || args.voice !== undefined)) throw new Error("set each persona or voice in --cast instead of a global --persona or --voice");
   if (args.persona !== undefined && Object.hasOwn(PERSONAS, args.persona)) {
     preset = PERSONAS[args.persona];
     madeFor = { persona: args.persona };
   } else if (args.persona?.endsWith(".json") && existsSync(args.persona)) {
     const clip = JSON.parse(readFileSync(args.persona, "utf8"));
-    if (clip?.cast) fail(`reuse the speakers with --cast ${args.persona}`);
-    if (typeof clip?.voice !== "string") fail(`${args.persona} is not the .json that say.ts or tune.ts writes next to a clip`);
+    if (clip?.cast) throw new Error(`reuse the speakers with --cast ${args.persona}`);
+    if (typeof clip?.voice !== "string") throw new Error(`${args.persona} is not the .json that say.ts or tune.ts writes next to a clip`);
     preset = { voice: clip.voice, gap: clip.gap, paragraphGap: clip.paragraph_gap, splitSentences: clip.split_sentences, speed: clip.speed, pacing: clip.pacing, fixedGap: clip.fixed_gap };
     madeFor = clip.targets ? { targets: clip.targets } : clip.persona ? { persona: clip.persona } : {};
-  } else if (args.persona !== undefined) fail(`unknown persona "${args.persona}"; choose from: ${Object.keys(PERSONAS).join(", ")}, or give the .json of an earlier clip`);
+  } else if (args.persona !== undefined) throw new Error(`unknown persona "${args.persona}"; choose from: ${Object.keys(PERSONAS).join(", ")}, or give the .json of an earlier clip`);
   const source = args.script === undefined ? args.text! : readFileSync(args.script, "utf8");
   const voice = args.voice ?? preset?.voice ?? "af_heart";
   const rhythm = args.pacing === undefined ? preset?.pacing : pacing(args.pacing);
@@ -133,7 +127,7 @@ try {
     minGap: numberArg("min-gap") ?? 0.12,
   };
 
-  if (settings.speed! <= 0 || settings.gap! < 0 || (settings.paragraphGap ?? 0) < 0) fail("use a positive speed and nonnegative gaps");
+  if (settings.speed! <= 0 || settings.gap! < 0 || (settings.paragraphGap ?? 0) < 0) throw new Error("use a positive speed and nonnegative gaps");
   const loadStarted = performance.now();
   const engine = await Kokoro.load(engineOptions);
   if (!settings.cast) engine.style(voice); // an unknown voice fails here, before any synthesis
@@ -152,14 +146,14 @@ try {
       const chosen = token.chosen ? `   chosen: ${token.chosen.is}; for the other reading (${token.chosen.otherIs}) write [${token.text}](/${token.chosen.other}/)` : "";
       console.log(`${text.padEnd(18)} /${token.phonemes}/${token.as ? `   read as: ${token.as}` : ""}${chosen}${token.rating === 1 ? "   guessed: not in the dictionary" : ""}${token.rating === 2 && /^\p{Lu}/u.test(token.text) ? "   second dictionary: check a name that matters" : ""}${token.spelled ? "   spelled out: in no dictionary" : ""}`);
     }
-    process.exit(0);
+    return;
   }
   const scan = args.sample ? preflight(engine, script) : undefined;
   if (scan && !out) {
     console.log(describePreflight(scan.report).join("\n"));
-    process.exit(0);
+    return;
   }
-  if (scan && !scan.sample.segments.length) fail("no speech fits in the sample. Break up long tokens and check the script");
+  if (scan && !scan.sample.segments.length) throw new Error("no speech fits in the sample. Break up long tokens and check the script");
   const made = await produceScript(engine, scan?.sample ?? script, settings);
   const wanted = scan ? undefined : numberArg("duration");
   if (wanted !== undefined) {
@@ -190,7 +184,7 @@ try {
     const miss = row.miss_ms! >= 0 ? `+${row.miss_ms}` : `${row.miss_ms}`;
     console.log(`  at ${row.target_s} s: starts ${row.start_s} s (${miss} ms), ends ${row.end_s} s, rate x${row.rate}${row.slack_s === null ? "" : `, ${row.slack_s} s to spare`}${row.fits ? "" : "  ** DOES NOT FIT: shorten the text, raise --max-speed or move the mark **"}`);
   }
-  if (scan) process.exit(0);
+  if (scan) return;
   if (made.guessedWords.length) {
     // a word in capitals is guessed when it can be said ("NOVALUME"); some of those are letters all the same ("UNECE")
     const capitals = made.guessedWords.find((w) => /^[A-Z]{2,}$/.test(w));
@@ -207,6 +201,4 @@ try {
     console.log("  words with two readings, as chosen from the words around them. Check each against the meaning:");
     for (const c of made.chosenWords) console.log(`    ${c.word.padEnd(12)} ${c.is} /${c.phonemes}/ in "${c.near}"${c.times > 1 ? ` and ${c.times - 1} more` : ""}; for the other reading (${c.otherIs}) write [${c.word}](/${c.other}/)`);
   }
-} catch (error) {
-  fail((error as Error).message);
-}
+});

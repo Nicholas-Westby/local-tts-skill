@@ -2,11 +2,13 @@
 // (add --int8 to include the 8-bit test). Takes a few minutes.
 //   node --test tests/pipeline.test.ts
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { concat, readWav, silence, writeWav } from "../local-tts/scripts/lib/audio.ts";
 import { MODELS } from "../local-tts/scripts/lib/paths.ts";
@@ -280,6 +282,29 @@ test("script and recognised text are compared by sound, and differences are repo
   const forced = await compareText(g2p, "Welcome to [Nguyen](/wˈɪn/) Analytics.", "Welcome to Wynn Analytics.");
   assert.deepEqual([forced.errors, forced.forced], [[], [{ expected: "Nguyen", heard: "Wynn" }]]);
   assert.deepEqual((await compareText(g2p, "One two three four.", "One four.")).errors, [{ type: "missing", expected: "two three", heard: "", word: 1 }]);
+});
+
+test("phonemes: a slow pipe receives the whole listing", { skip }, async () => {
+  const sentence = "Read the record.";
+  const one = run("say.ts", "--text", sentence, "--phonemes");
+  assert.equal(one.status, 0, one.err);
+  const source = join(dir, "long.txt");
+  const count = 2000;
+  writeFileSync(source, (sentence + "\n\n").repeat(count));
+
+  const child = spawn(process.execPath, [join(scripts, "say.ts"), "--script", source, "--phonemes"]);
+  const closed = once(child, "close");
+  let out = "", err = "";
+  child.stderr.setEncoding("utf8").on("data", (chunk) => { err += chunk; });
+  for await (const chunk of child.stdout.setEncoding("utf8")) {
+    // Let the pipe fill after the first write, regardless of how long loading the dictionaries took.
+    if (!out) await sleep(200);
+    out += chunk;
+  }
+  assert.equal((await closed)[0], 0, err);
+  const expected = Array(count).fill(one.out).join("\n");
+  assert.equal(out.length, expected.length);
+  assert.equal(out, expected);
 });
 
 test("phonemes: overrides are used, British voices use British sounds, unknown words are flagged", { skip }, () => {

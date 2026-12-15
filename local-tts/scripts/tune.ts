@@ -21,7 +21,7 @@
 // Exit status: 0 when the best voice meets every target and its checks do not fail, else 1.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { readArgs } from "./lib/cli.ts";
+import { runCli } from "./lib/cli.ts";
 import { Kokoro, type Precision, SAMPLE_RATE, type Slider } from "./lib/kokoro.ts";
 import { ASSETS } from "./lib/paths.ts";
 import { type Metric, type Target, parseTargets, score } from "./lib/personas.ts";
@@ -43,28 +43,6 @@ const LIMITS: Record<Control, [number, number]> = { pitch: [-2, 2], range: [-4, 
 const SPEEDS = [0.8, 1.25];
 // How far inside a target to aim: about twice the difference between two renders with the same settings.
 const MARGIN: Record<Metric, number> = { f0_median_hz: 0.3, f0_range_st: 0.7, words_per_min: 4, final_fall_st: 0.8, pause_mean_s: 0.04 };
-
-const { values: args } = readArgs(import.meta.url, {
-  options: {
-    targets: { type: "string" },
-    voice: { type: "string", default: "auto" },
-    gender: { type: "string" },
-    tries: { type: "string", default: "1" },
-    text: { type: "string" },
-    script: { type: "string" },
-    out: { type: "string" },
-    rounds: { type: "string", default: "6" },
-    gap: { type: "string", default: "0.3" },
-    "split-sentences": { type: "boolean", default: false },
-    precision: { type: "string" },
-    threads: { type: "string" },
-  },
-});
-
-function fail(message: string): never {
-  console.error(`tune.ts: ${message}`);
-  process.exit(2);
-}
 
 /** Pitch is compared in semitones; everything else in its own unit. */
 const axis = (key: Metric, value: number | null | undefined) => (value === null || value === undefined ? null : key === "f0_median_hz" ? 12 * Math.log2(value) : value);
@@ -109,11 +87,26 @@ interface Round {
   trusted: boolean;
 }
 
-try {
-  if (!args.targets) fail("--targets is required: a persona's name or ranges such as \"pace=150..175,range>=12,fall<=-2\"");
-  if ((args.text === undefined) === (args.script === undefined)) fail("give exactly one of --text or --script");
-  if (!args.out?.endsWith(".wav")) fail("--out FILE.wav is required");
-  if (args.gender !== undefined && args.gender !== "m" && args.gender !== "f") fail("--gender is m or f");
+await runCli(import.meta.url, {
+  options: {
+    targets: { type: "string" },
+    voice: { type: "string", default: "auto" },
+    gender: { type: "string" },
+    tries: { type: "string", default: "1" },
+    text: { type: "string" },
+    script: { type: "string" },
+    out: { type: "string" },
+    rounds: { type: "string", default: "6" },
+    gap: { type: "string", default: "0.3" },
+    "split-sentences": { type: "boolean", default: false },
+    precision: { type: "string" },
+    threads: { type: "string" },
+  },
+}, async ({ values: args }) => {
+  if (!args.targets) throw new Error("--targets is required: a persona's name or ranges such as \"pace=150..175,range>=12,fall<=-2\"");
+  if ((args.text === undefined) === (args.script === undefined)) throw new Error("give exactly one of --text or --script");
+  if (!args.out?.endsWith(".wav")) throw new Error("--out FILE.wav is required");
+  if (args.gender !== undefined && args.gender !== "m" && args.gender !== "f") throw new Error("--gender is m or f");
   const set = parseTargets(args.targets);
   const source = args.script === undefined ? args.text! : readFileSync(args.script, "utf8");
   const startGap = Number(args.gap);
@@ -232,7 +225,5 @@ try {
     console.log(`  (--persona here stands for ${same.join(" ")})`);
   }
   const { best } = results[0];
-  process.exit(best.trusted && best.met === set.targets.length ? 0 : 1);
-} catch (error) {
-  fail((error as Error).message);
-}
+  return best.trusted && best.met === set.targets.length ? 0 : 1;
+});
